@@ -1,0 +1,2 @@
+/** Çalınan aralıkları tempo farkından arındırıp hedefle karşılaştırır. tol: göreli hata payı */
+export function rhythmCheck(gaps: number[], times: number[], tol: number) { const g = times.slice(1).map((t, i) => t - times[i]); if (g.length !== gaps.length) return false; const a = gaps.reduce((x, y) => x + y, 0), b = g.reduce((x, y) => x + y, 0); if (!a) return true; if (b <= 0) return false; const k = a / b; return k > 0.4 && k < 2.5 && gaps.every((x, i) => Math.abs(g[i] * k - x) <= Math.max(130, x * tol)); }

@@ -1,0 +1,15 @@
+import { useMemo, useState } from 'react';
+import { useDrag } from '../../components/useDrag.ts';
+import { sum } from '../../lib/util.ts';
+import { sfx } from '../../lib/audio.ts';
+import { balanceSet } from '../logic.ts';
+import { starsBy, type GameProps } from './types.ts';
+type Side = 'raf' | 'sol' | 'sag';
+export function Balance({ d, seed, onDone }: GameProps) {
+  const w = useMemo(() => balanceSet(Math.min(7, 3 + Math.ceil(d / 2)), 4 + d, seed), [d, seed]); const [at, setAt] = useState<Side[]>(w.map(() => 'raf')); const [m, setM] = useState(0); const S = (s: Side) => sum(w.filter((_, i) => at[i] === s)); const L = S('sol'), R = S('sag'), tilt = Math.max(-14, Math.min(14, (R - L) * 2));
+  const put = (i: number, s: Side) => { if (at[i] === s) return; const x = [...at]; x[i] = s; setAt(x); setM(m + 1); sfx.tap(); const q = (k: Side) => sum(w.filter((_, j) => x[j] === k)); if (!x.includes('raf') && q('sol') === q('sag')) onDone(starsBy(m + 1, w.length + 2, w.length * 2 + 2), `Her kefede ${q('sol')} birim var.`); };
+  const { bind } = useDrag({ onDrop: (id, t) => { if (t === 'raf' || t === 'sol' || t === 'sag') put(+id, t); }, onTap: (id) => { const o: Side[] = ['raf', 'sol', 'sag']; put(+id, o[(o.indexOf(at[+id]) + 1) % 3]); } });
+  const wt = (i: number) => { const b = bind(String(i)), z = 44 + w[i] * 2.4; return <button key={i} data-w={w[i]} {...b} style={{ ...b.style, width: z, height: z }} aria-label={`${w[i]} birim ağırlık, yeri: ${{ raf: 'raf', sol: 'sol kefe', sag: 'sağ kefe' }[at[i]]}. Dokununca yer değiştirir.`} className="noselect grid place-items-center rounded-2xl bg-[#B91C1C] text-white font-display font-semibold text-xl border-b-4 border-[#7F1D1D]">{w[i]}</button>; };
+  const pan = (s: Side) => <div data-drop={s} data-pan={s} className="min-h-32 rounded-b-[3rem] rounded-t-xl border-4 border-navy bg-[#FEE2E2] p-2 flex flex-wrap-reverse content-start justify-center gap-1.5 transition-transform duration-300" style={{ transform: `translateY(${(s === 'sag' ? tilt : -tilt) * 2}px)` }}>{w.map((_, i) => at[i] === s && wt(i))}</div>;
+  return <div className="max-w-2xl mx-auto"><svg viewBox="0 0 400 70" className="w-full" aria-hidden><path d="M200 30v40" stroke="#172554" strokeWidth="10" /><g transform={`rotate(${tilt / 2} 200 30)`}><path d="M60 30H340" stroke="#172554" strokeWidth="9" strokeLinecap="round" /></g><circle cx="200" cy="30" r="12" fill="#F59E0B" stroke="#172554" strokeWidth="5" /></svg><div className="grid grid-cols-2 gap-6 sm:gap-12 py-5">{pan('sol')}{pan('sag')}</div><p className="text-center text-mute my-3" role="status">{L === R ? (at.includes('raf') ? 'Şu an dengede. Rafta ağırlık kaldı mı?' : 'Dengede!') : L > R ? 'Sol kefe daha ağır.' : 'Sağ kefe daha ağır.'}</p><div data-drop="raf" className="min-h-24 rounded-2xl bg-white border-2 border-line p-3 flex flex-wrap justify-center items-end gap-2.5">{w.map((_, i) => at[i] === 'raf' && wt(i))}{!at.includes('raf') && <span className="self-center text-mute">Raf boş. Yer değiştirmek için ağırlıklara dokun.</span>}</div></div>;
+}

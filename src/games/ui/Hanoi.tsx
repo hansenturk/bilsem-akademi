@@ -1,0 +1,11 @@
+import { useState } from 'react';
+import { cx } from '../../components/ui.tsx';
+import { sfx } from '../../lib/audio.ts';
+import { hanoiMin } from '../logic.ts';
+import { starsBy, type GameProps } from './types.ts';
+const COL = ['#F59E0B', '#22A559', '#3B82F6', '#8B5CF6', '#E5484D'];
+export function Hanoi({ d, onDone }: GameProps) {
+  const n = d <= 3 ? 3 : d <= 6 ? 4 : 5, min = hanoiMin(n); const [p, setP] = useState<number[][]>([Array.from({ length: n }, (_, i) => n - i), [], []]); const [sel, setSel] = useState<number | null>(null); const [m, setM] = useState(0); const [no, setNo] = useState(false);
+  const tap = (i: number) => { setNo(false); if (sel === null) { if (p[i].length) setSel(i); return; } if (sel === i) { setSel(null); return; } const k = p[sel].at(-1)!; if (p[i].length && p[i].at(-1)! < k) { setNo(true); setSel(null); sfx.soft(); return; } const x = p.map((q) => [...q]); x[i].push(x[sel].pop()!); setP(x); setSel(null); setM(m + 1); sfx.tap(); if (x[2].length === n) onDone(starsBy(m + 1, Math.ceil(min * 1.25), min * 2), `${m + 1} hamlede taşıdın. En az ${min} hamle gerekir.`); };
+  return <div><div className="grid grid-cols-3 gap-2 sm:gap-4 max-w-2xl mx-auto">{p.map((q, i) => <button key={i} data-peg={i} onClick={() => tap(i)} aria-pressed={sel === i} aria-label={`${i + 1}. direk, ${q.length} halka${q.length ? `, en üstte ${q.at(-1)} numara` : ''}`} className={cx('relative h-64 sm:h-72 rounded-3xl border-4 flex flex-col-reverse items-center pb-3 bg-white', sel === i ? 'border-sun' : i === 2 ? 'border-leaf' : 'border-line')}><span className="absolute bottom-3 w-3 h-48 sm:h-56 rounded-full bg-[#94A3B8]" /><span className="w-11/12 h-3 rounded-full bg-navy relative" />{q.map((k, j) => <span key={k} className={cx('relative h-8 sm:h-9 rounded-full grid place-items-center font-display font-semibold transition-transform', sel === i && j === q.length - 1 && '-translate-y-4')} style={{ width: `${34 + (k / n) * 58}%`, background: COL[k - 1], color: k === 1 ? '#172554' : '#fff' }}>{k}</span>)}</button>)}</div><p className="text-center mt-5 text-mute" role="status">{no ? 'Büyük halka küçüğün üstüne konmaz. Başka bir direk dene.' : sel === null ? `Hamle: ${m}. Almak istediğin direğe dokun.` : 'Şimdi koyacağın direğe dokun.'}</p></div>;
+}

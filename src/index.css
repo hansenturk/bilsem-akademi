@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+@theme {
+  --font-sans: 'Lexend', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fredoka', 'Lexend', ui-rounded, system-ui, sans-serif;
+  --color-navy: #172554; --color-navy2: #1f3270; --color-brand: #3b82f6; --color-violet: #8b5cf6; --color-leaf: #22c55e; --color-sun: #f59e0b; --color-paper: #f8fafc;
+  --color-ink: #1e2a4a; --color-mute: #55617f; --color-line: #dfe6f1;
+  --shadow-soft: 0 2px 4px rgb(23 37 84 / 0.05), 0 10px 28px -12px rgb(23 37 84 / 0.22);
+}
+@layer base {
+:root { font-size: calc(16px * var(--fs, 1)); color-scheme: light; }
+html, body { background: var(--color-paper); color: var(--color-ink); }
+body { font-family: var(--font-sans); line-height: 1.5; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 600; line-height: 1.12; color: var(--color-navy); text-wrap: balance; }
+button, a, input, select, textarea { touch-action: manipulation; }
+button:not(:disabled), [role='button'] { cursor: pointer; }
+}
+:focus-visible { outline: 4px solid #f59e0b; outline-offset: 3px; border-radius: 12px; }
+.noselect { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+@layer components {
+  .btn, .btn-main, .btn-go, .btn-soft, .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-2xl px-5 font-display font-semibold min-h-12 transition-transform active:translate-y-0.5 disabled:opacity-45 disabled:active:translate-y-0 text-[1.05rem] text-center leading-tight py-2; }
+  .btn-main { @apply bg-navy text-white hover:bg-navy2; }
+  .btn-go { @apply bg-sun text-navy hover:brightness-105; }
+  .btn-soft { @apply bg-white text-navy border-2 border-line hover:border-brand; }
+  .btn-ghost { @apply text-navy hover:bg-navy/5; }
+  .panel { @apply bg-white rounded-3xl shadow-soft; }
+  .field { @apply w-full rounded-xl border-2 border-line bg-white px-3 min-h-12 text-base text-ink focus:border-brand; }
+  .label { @apply block text-sm font-medium text-ink mb-1; }
+  .tag { @apply inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-sm font-medium; }
+  .tbl { @apply w-full text-left text-[0.95rem]; }
+  .tbl th { @apply font-medium text-mute py-2 pr-3 whitespace-nowrap border-b-2 border-line; }
+  .tbl td { @apply py-2.5 pr-3 border-b border-line align-middle; }
+}
+@keyframes bob { 50% { transform: translateY(-8px); } }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.08); } }
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 65% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@keyframes burst { from { transform: translate(0, 0) scale(1); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(0.4) rotate(200deg); opacity: 0; } }
+@keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.a-bob { animation: bob 4s ease-in-out infinite; } .a-pop { animation: pop 0.45s both; } .a-shake { animation: shake 0.16s 3; }
+.eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
+
+[data-motion='off'] *, [data-motion='off'] *::before { animation-duration: 0.001s !important; animation-iteration-count: 1 !important; transition-duration: 0.001s !important; }
+[data-contrast='high'] { --color-mute: #1e2a4a; --color-line: #172554; --color-paper: #ffffff; --color-ink: #000000; }
+[data-contrast='high'] .panel { box-shadow: none; border: 2px solid #172554; }
+[data-contrast='high'] :is(.btn, .btn-main, .btn-go, .btn-soft, .btn-ghost) { border: 2px solid #172554; }
+
+@media print { .noprint { display: none !important; } body { background: #fff; } .panel { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; } main { padding: 0 !important; margin: 0 !important; } }
+/* Soru görseli: kısa şeritler geniş, uzun görseller ekrana sığar */
+.scene-main { max-height: 34dvh; max-width: 44rem; }

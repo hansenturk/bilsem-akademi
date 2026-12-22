@@ -1,0 +1,107 @@
+# BİLSEM Akademi
+
+1-4. sınıf öğrencileri için zihinsel beceri geliştirme platformu. 1, 2 ve 3. sınıf "BİLSEM hazırlık", 4. sınıf "ileri zihinsel beceri geliştirme" programıdır. "BİLSEM Akademi" geçici bir addır; yönetici panelinden (Marka ve ayarlar) ya da `src/config/brand.ts` dosyasından değişir.
+
+Platform resmî bir kurumla bağlantılı değildir, gerçek sınav sorusu içermez, zekâ puanı ya da başarı garantisi vermez.
+
+## Hızlı başlangıç (demo modu)
+
+Gerekenler: Node.js 22.9 veya üstü.
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+```
+
+Demo modunda sunucu yoktur, veriler tarayıcının yerel deposunda durur.
+
+| Rol | Giriş | Şifre |
+|---|---|---|
+| Öğrenci, 2. sınıf | deniz | 1234 |
+| Öğrenci, 1. sınıf | ada | 1234 |
+| Öğrenci, 4. sınıf | kerem | 1234 |
+| Veli | veli@demo.test | demo-veli |
+| Öğretmen | ogretmen@demo.test | demo-ogretmen |
+| Yönetici | yonetici@demo.test | demo-yonetici |
+
+Bu hesaplar yalnızca demo derlemesinde vardır, sunucuda oluşturulmaz.
+
+## Sunucuyla çalıştırma
+
+```bash
+cp .env.example .env     # VITE_API_URL=/  ADMIN_EMAIL  ADMIN_PASSWORD  DATABASE_URL
+npm run build            # arayüz: dist/
+npm run build:server     # sunucu: dist-server/main.js
+NODE_ENV=production npm start
+```
+
+Sunucu açılışta `db/schema.sql` dosyasını uygular (yinelenebilir), sabit içerik tablolarını doldurur, `dist/` klasörünü ve `/api` uçlarını aynı adresten sunar. Geliştirirken `DATABASE_URL` boşsa PGlite (gömülü PostgreSQL) kullanılır: `npm run dev:server`.
+
+Üretimde HTTPS veren bir ters vekil kullanın ve `TRUST_PROXY=1` yapın. Oturum çerezi üretimde `Secure` işaretlidir, HTTPS olmadan giriş yapılamaz. Bütün değişkenler `.env.example` içinde açıklıdır.
+
+Veritabanı kullanıcısının tabloların sahibi olması ve `app_user` rolünü oluşturabilmesi (`CREATEROLE`) gerekir. Yetkiniz yoksa rolü yönetici bir kez açsın:
+
+```sql
+create role app_user nologin; grant app_user to uygulama_kullanicisi;
+```
+
+## Mimari
+
+```
+src/engine/     Soru motoru: şablonlar, çeldiriciler, doğrulama, sınav kurucu (React'ten bağımsız)
+src/domain/     Adaptif seviye, ödüller, raporlar, soru editörü kuralları
+src/data/       Tablo tipleri ve yerel depo (repository katmanı)
+src/services/   Backend arayüzü (demo ve http), yetki, ilerleme, ödeme sözleşmesi
+src/games/      Oyun kuralları (logic, rhythm) ve ekranları (ui)
+src/pages/      public, student, parent, teacher, admin, shared
+server/         Fastify API: oturum, eşitleme, sunucu tarafı doğrulama
+db/schema.sql   Tablolar, kısıtlar, indeksler, satır düzeyi güvenlik
+tests/          unit, server (gerçek SQL), e2e (Playwright)
+```
+
+- **Soru kimliği** `şablon~sınıf~seviye~anahtar` biçimindedir. Aynı kimlik her yerde aynı soruyu üretir; sunucu cevabı bu sayede kendisi yeniden hesaplar.
+- **Önce yerel**: her işlem tarayıcıya yazılır, sunucu modunda kuyrukla gönderilir. Bağlantı kesilse de çalışma sürer.
+- **Adaptif seviye** (`src/domain/adaptive.ts`): beceri başına 1-10. %85 ve üstü yükseltir, %60-84 korur, altı düşürür ve konu önerir. Süre hiçbir zaman ceza değildir.
+
+### Yeni soru eklemek
+
+1. Kod yazmadan: Yönetici, Sorular, Görsel soru hazırla. Yayın için otomatik denetim ve önizlemede doğru çözüm şarttır.
+2. Yeni şablon: `src/engine/templates/` altına ekleyin. `tests/unit/engine.test.ts` şablonu bütün sınıf ve seviyelerde kendiliğinden sınar.
+
+### Ödeme bağlamak
+
+Bağlı bir ödeme sağlayıcısı **yoktur**; uygulama ödeme almaz ve almış gibi davranmaz. Üyelikleri yönetici tanımlar. iyzico ya da PayTR için `src/services/payment.ts` içindeki `PaymentProvider` sözleşmesini uygulayın; ödeme sayfası açma ve geri bildirim (callback) doğrulaması sunucuda yapılmalıdır.
+
+## Güvenlik
+
+- Parolalar scrypt ile özetlenir; oturum anahtarının yalnızca özeti saklanır. Çerez HttpOnly, SameSite=Strict.
+- Bütün tablolarda satır düzeyi güvenlik açıktır. İstekler düşük yetkili `app_user` rolüyle çalışır: öğretmen yalnızca kendi sınıfını, veli yalnızca kendi çocuğunu görür.
+- Doğruluk, XP, beceri düzeyi, rozet koşulu ve ücretsiz günlük soru sınırı sunucuda hesaplanır.
+- Beşinci hatalı girişten sonra hesap 1, 2, 4... dakika (en çok 60) kilitlenir. Giriş uçları IP başına dakikada 60, API oturum başına 300 istekle sınırlıdır.
+- Çocuktan e-posta, soyadı, doğum tarihi, fotoğraf istenmez. Hesap veli onayı ya da öğretmen beyanı olmadan açılmaz. Veli onayı geri çektiğinde öğrencinin bütün verisi silinir.
+
+## Testler
+
+```bash
+npm test              # birim ve sunucu testleri
+npm run test:e2e      # tarayıcı testleri (ilk kez: npx playwright install chromium)
+TEST_DATABASE_URL=postgres://... npx vitest run tests/server   # boş bir PostgreSQL veritabanında
+```
+
+## Yayına almadan önce
+
+- **KVKK metinleri taslaktır.** Aydınlatma ve açık rıza metinlerini hukukçuya inceletin; veri sorumlusu ve iletişim bilgilerini doldurun.
+- **Resmî BİLSEM bilgisi** güncel kılavuzla karşılaştırılmadı. Yönetici, Marka ve ayarlar bölümünde kontrol edip kaydedin.
+- Veli onayı, işaretleme ve kayıtla alınır; velinin kimliği ayrıca doğrulanmaz.
+- E-posta gönderimi yoktur: e-posta doğrulama ve "şifremi unuttum" bağlantısı eklenmelidir. Şimdilik yetişkin parolasını yönetici yeniler.
+- Soruları bir sınıf öğretmeni ya da alan uzmanı gözden geçirmelidir. Otomatik denetim yapıyı doğrular, pedagojik uygunluğu değil.
+
+## Bilinen sınırlar
+
+- Sorular cihazda üretildiği için teknik bilgisi olan biri doğru cevabı çıkarabilir. Sunucu cevabı doğrular ama gözetimli sınav güvenliği sağlamaz.
+- Oyun yıldızları istemciden gelir; sunucu yalnızca sınırlarını denetler.
+- Ücretsiz planda günlük soru sınırını sunucu da uygular; dünya, oyun ve deneme kısıtları yalnızca arayüzdedir.
+- Çalgı sesleri sentezlenir, gerçek kayıt değildir. Sesli okuma cihazdaki Türkçe sese bağlıdır.
+- "PDF kaydet" tarayıcının yazdırma penceresini açar.
+- Öğretmen ve veli ekranları canlı güncellenmez, sayfa yenilenince güncel veriyi alır.
+- `npm audit`, yalnızca derlemede kullanılan `vite-plugin-pwa` bağımlılıklarında 4 orta düzey uyarı verir; çalışan sunucuya girmez.
