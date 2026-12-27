@@ -1,6 +1,7 @@
 import type { ColorName, Ctx, Fill, Option, Scene, ShapeName, Template } from '../types.ts';
 import { GROUP_TR, OBJECTS, byGroup } from '../objects.ts';
 import { COLORS, COLOR_TR, FILLS, SHAPE_TR, buildOptions, cap, obj, sc, shape } from '../scene.ts';
+import { NEDEN2, PARCA2, wide } from '../icerik.ts';
 import { matrix, strip } from '../layout.ts';
 
 const cat = 'mantik' as const;
@@ -81,8 +82,8 @@ export const mantik: Template[] = [
         ['tavsan', 'havuc', 'Tavşan acıktı. Ona hangisini verelim?', 'Tavşan havuç yer.'], ['kitap', 'lamba', 'Akşam kitap okurken ışık için hangisini açarız?', 'Lamba odayı aydınlatır.'], ['palet', 'firca', 'Boya paletindeki boyayı kâğıda ne ile süreriz?', 'Boya fırçayla sürülür.'],
         ['gemi', 'capa', 'Gemi denizde durmak istiyor. Hangisini atar?', 'Çapa gemiyi yerinde tutar.'], ['agac', 'yaprak', 'Sonbaharda ağaçtan ne dökülür?', 'Sonbaharda yapraklar dökülür.'], ['saat', 'can', 'Çalar saat zamanı gelince hangisi gibi ses çıkarır?', 'Zil gibi çalar.'],
       ];
-      const [q, a, p, e] = r.pick(T); const bad: Record<string, string[]> = { gunes: ['semsiye'], kitap: ['gunes', 'ampul', 'ates'], yatak: ['kar', 'yagmur', 'bulut'], agac: ['elma', 'kiraz', 'muz'], filiz: ['yagmur', 'gunes'], yagmur: ['cadir'] };
-      const pool = r.shuffle(['elma', 'araba', 'top', 'gitar', 'pizza', 'makas', 'balik', 'roket', 'davul', 'kupa', 'semsiye', 'anahtar', 'canta', 'televizyon', 'gomlek'].filter((x) => OBJECTS[x] && x !== a && x !== q && !(bad[q] ?? []).includes(x)));
+      const [q, a, p, e, yakin = []] = r.pick<[string, string, string, string, string[]?]>(r.yeni ? [...T, ...NEDEN2] : T); const bad: Record<string, string[]> = { gunes: ['semsiye'], kitap: ['gunes', 'ampul', 'ates'], yatak: ['kar', 'yagmur', 'bulut'], agac: ['elma', 'kiraz', 'muz'], filiz: ['yagmur', 'gunes'], yagmur: ['cadir'] };
+      const pool = r.shuffle(['elma', 'araba', 'top', 'gitar', 'pizza', 'makas', 'balik', 'roket', 'davul', 'kupa', 'semsiye', 'anahtar', 'canta', 'televizyon', 'gomlek'].filter((x) => OBJECTS[x] && x !== a && x !== q && !(bad[q] ?? []).includes(x) && !yakin.includes(x)));
       const o = buildOptions(r, { scene: sc(obj(a)), text: OBJECTS[a].tr }, pool.map((x) => ({ scene: sc(obj(x)), text: OBJECTS[x].tr })), n);
       return { prompt: p, scene: sc(obj(q)), play: { type: 'single', options: o.options }, answer: o.answer, explain: [e], hint: 'Her seçeneği tek tek dene: işe yarar mı?' };
     },
@@ -94,7 +95,7 @@ export const mantik: Template[] = [
         ['araba', 'direksiyon', ['yaprak', 'kanat', 'yelken', 'tüy']], ['ucak', 'kanat', ['pedal', 'kök', 'yaprak', 'musluk']], ['agac', 'dal', ['tekerlek', 'düğme', 'kapı', 'pil']], ['kus', 'gaga', ['yaprak', 'direksiyon', 'düğme', 'kök']], ['ev', 'çatı', ['kuyruk', 'pedal', 'kanat', 'yelken']], ['bisiklet', 'pedal', ['çatı', 'gaga', 'kök', 'perde']],
         ['kitap', 'sayfa', ['tekerlek', 'yelken', 'pedal', 'gaga']], ['gitar', 'tel', ['yüzgeç', 'direksiyon', 'pedal', 'çatı']], ['balik', 'yüzgeç', ['gaga', 'tüy', 'tekerlek', 'dal']], ['cicek', 'taç yaprak', ['kuyruk', 'motor', 'cam', 'pedal']], ['saat', 'akrep ve yelkovan', ['kanat', 'pedal', 'kök', 'çatı']], ['gomlek', 'kol', ['tekerlek', 'sayfa', 'kök', 'gaga']], ['tren', 'vagon', ['yaprak', 'sayfa', 'kanat', 'gaga']],
       ];
-      const [q, a, w] = r.pick(T); const o = buildOptions(r, { text: a }, r.shuffle([...w, 'baloncuk']).map((t) => ({ text: t })), n);
+      const [q, a, w] = r.pick(wide(r, T, PARCA2)); const o = buildOptions(r, { text: a }, r.shuffle([...w, 'baloncuk']).map((t) => ({ text: t })), n);
       return { prompt: `Hangisi "${OBJECTS[q].tr}" bütününün bir parçasıdır?`, scene: sc(obj(q)), play: { type: 'single', options: o.options }, answer: o.answer, explain: [`${cap(a)}, ${OBJECTS[q].tr} bütününün bir parçasıdır.`, 'Parça, bütünü oluşturan bölümlerden biridir.'], hint: 'Resmi düşün. Üzerinde neler var?' };
     },
   },
@@ -103,7 +104,7 @@ export const mantik: Template[] = [
     make({ r, d }) {
       const G = d < 2 ? 2 : d < 4.5 ? 2 : 3, per = d < 2 ? 2 : d < 4.5 ? 3 : 2; const gs = r.sample(['meyve', 'hayvan', 'tasit', 'calgi', 'alet', 'mobilya', 'bitki'], G);
       const answer: Record<string, string> = {}; const items: Option[] = [];
-      gs.forEach((g) => r.sample(byGroup(g), per).forEach((x) => { items.push({ id: x, scene: sc(obj(x)), text: OBJECTS[x].tr }); answer[x] = g; }));
+      gs.forEach((g) => r.sample(byGroup(g, r), per).forEach((x) => { items.push({ id: x, scene: sc(obj(x)), text: OBJECTS[x].tr }); answer[x] = g; }));
       return { prompt: 'Her resmi ait olduğu gruba yerleştir.', play: { type: 'drag', items: r.shuffle(items), bins: gs.map((g) => ({ id: g, label: GROUP_TR[g] })) }, answer, explain: gs.map((g) => `${GROUP_TR[g]}: ${items.filter((i) => answer[i.id] === g).map((i) => i.text).join(', ')}.`), hint: 'Kendine sor: Bu ne işe yarar, nerede bulunur?' };
     },
   },

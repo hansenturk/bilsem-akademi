@@ -1,7 +1,8 @@
 /** Tekrar üretilebilir rastgelelik: aynı anahtar her zaman aynı soruyu verir. */
 export class Rng {
   private s: number;
-  constructor(seed: string) {
+  /** yeni: genişletilmiş içerik havuzları kullanılsın mı? Eski soru kimlikleri eski havuzla aynı soruyu üretmeye devam eder. */
+  constructor(seed: string, readonly yeni = false) {
     let h = 2166136261;
     for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
     this.s = h >>> 0;

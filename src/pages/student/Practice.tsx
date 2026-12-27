@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CATEGORIES, categoryOf } from '../../config/categories.ts';
 import { store, useTable } from '../../data/store.ts';
-import { nextRound } from '../../domain/adaptive.ts';
+import { MEMORY, nextRound } from '../../domain/adaptive.ts';
 import { bank } from '../../engine/bank.ts';
 import { disabledTemplates, templateOf, templatesFor } from '../../engine/index.ts';
 import { useStudent } from '../../lib/student.ts';
@@ -19,7 +19,7 @@ const ROUND = 10;
 export function Practice() { const [sp] = useSearchParams(); const [n, setN] = useState(0); return <PracticeRun key={`${sp}|${n}`} sp={sp} again={() => setN(n + 1)} />; }
 function PracticeRun({ sp, again }: { sp: URLSearchParams; again: () => void }) {
   const s = useStudent(); const nav = useNavigate(); const hw = store.get('assignments', sp.get('odev') ?? ''); const one = sp.get('soru'); const skill = sp.get('beceri') ?? hw?.skill_id ?? undefined, cat = sp.get('kat') ?? hw?.category_id ?? (skill ? templateOf(skill)?.category : undefined);
-  const make = (count: number, seed: string, prev: string[]) => { const seen = [...s.attempts.slice(-150).map((a) => a.question_id), ...prev.slice(-150)]; const out = nextRound({ grade: s.grade, category: skill ? undefined : cat, skill, count, mastery: s.mastery, seed, level: hw?.level, allowed: skill || cat ? undefined : s.allowed }, seen); const done = new Set([...s.attempts.map((a) => a.question_id), ...prev]); const extra = !skill && cat ? store.find('questions', (q) => q.status === 'yayinda' && q.grade === s.grade && q.category_id === cat && !done.has(q.id))[0] : undefined; if (extra && out.length > 1) out[out.length - 1] = extra.id; return out; };
+  const make = (count: number, seed: string, prev: string[]) => { const seen = [...s.attempts.map((a) => a.question_id), ...prev].slice(-MEMORY); const out = nextRound({ grade: s.grade, category: skill ? undefined : cat, skill, count, mastery: s.mastery, seed, level: hw?.level, allowed: skill || cat ? undefined : s.allowed }, seen); const done = new Set([...s.attempts.map((a) => a.question_id), ...prev]); const extra = !skill && cat ? store.find('questions', (q) => q.status === 'yayinda' && q.grade === s.grade && q.category_id === cat && !done.has(q.id))[0] : undefined; if (extra && out.length > 1) out[out.length - 1] = extra.id; return out; };
   const [st, setSt] = useState(() => { const sid = uid(); return { sid, ids: one ? [one] : make(Math.max(1, Math.min(60, hw?.question_count ?? (Number(sp.get('n')) || ROUND))), sid, []) }; }); const sum = useRef({ total: 0, correct: 0, ms: 0 }); const sids = useRef<string[]>([]); const [r, setR] = useState<PlayerResult | null>(null);
   const back = () => nav(one ? '/ogrenci/soru-bankasi' : '/ogrenci'); if (!hw && cat && !s.allowed.includes(cat)) return <div className="p-6 pt-16"><Closed name={categoryOf(cat)?.world ?? 'Bu dünya'} /></div>;
   if (!st.ids.length) return <div className="p-6 pt-16 max-w-lg mx-auto"><Empty title="Bu beceri senin sınıfında yok" text="Haritadan sana uygun bir dünya seç."><Link className="btn-main" to="/ogrenci/moduller">Haritaya git</Link></Empty></div>;

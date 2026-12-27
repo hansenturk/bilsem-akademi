@@ -7,6 +7,8 @@ import { generate, questionId, templateOf } from '../../engine/index.ts';
 import type { Template } from '../../engine/types.ts';
 import { useStudent } from '../../lib/student.ts';
 import { sum, uid } from '../../lib/util.ts';
+import { MEMORY, freshen } from '../../domain/adaptive.ts';
+import { Rng } from '../../engine/rng.ts';
 import { CHAPTERS, STAGES, TOTAL_STOPS, chapterSkills, parseStop } from '../../services/curriculum.ts';
 import { finishSession, setStage } from '../../services/progress.ts';
 import { store } from '../../data/store.ts';
@@ -40,11 +42,11 @@ export function ModuleDetail() {
 /** Yalnızca yöneticinin kapattığı içerikte görünür. */
 export function Closed({ name }: { name: string }) { return <div className="panel p-8 text-center max-w-lg mx-auto"><Mascot className="h-36 mx-auto" mood="dusunen" /><h1 className="text-2xl mt-3">{name} şu anda kapalı</h1><p className="text-mute mt-2">Yakında yeniden açılacak. Bu sırada başka bir dünyada çalışabilirsin.</p><Link className="btn-main mt-5" to="/ogrenci/moduller">Haritaya dön</Link></div>; }
 
-const idsFor = (ts: Template[], n: number, grade: number, mastery: Mastery[], seed: string) => Array.from({ length: n }, (_, i) => { const t = ts[i % ts.length]; return questionId(t.id, grade, mastery.find((m) => m.skill_id === t.id)?.level ?? 1, `${seed}-${i}`); });
+const idsFor = (all: Template[], n: number, grade: number, mastery: Mastery[], seed: string, seen: string[]) => { const ts = new Rng(seed).shuffle(all); return freshen(Array.from({ length: n }, (_, i) => { const t = ts[i % ts.length]; return questionId(t.id, grade, mastery.find((m) => m.skill_id === t.id)?.level ?? 1, `${seed}-${i}`); }), seen); };
 export function ModuleStop() { const { cat, n } = useParams(); return <StopRun key={`${cat}/${n}`} cat={cat} n={n} />; }
 function StopRun({ cat, n }: { cat?: string; n?: string }) {
   const stop = Number(n); const s = useStudent(); const nav = useNavigate(); const [r, setR] = useState<PlayerResult | null>(null); const [run, setRun] = useState(uid); const valid = CATEGORIES.some((c) => c.id === cat) && Number.isInteger(stop) && stop >= 0 && stop < TOTAL_STOPS; const { chapter, stage } = parseStop(valid ? stop : 0);
-  const ids = useMemo(() => { if (!valid) return []; const all = chapterSkills(s.grade, cat!, chapter); const ts = stage.id === 'test' ? all.filter((t) => !t.open) : all; return stage.id === 'ogren' ? [] : idsFor(ts.length ? ts : all, stage.id === 'ornek' ? 2 : stage.id === 'pratik' ? 6 : 8, s.grade, s.mastery, run); }, [run, cat, stop]); // eslint-disable-line
+  const ids = useMemo(() => { if (!valid) return []; const all = chapterSkills(s.grade, cat!, chapter); const ts = stage.id === 'test' ? all.filter((t) => !t.open) : all; return stage.id === 'ogren' ? [] : idsFor(ts.length ? ts : all, stage.id === 'ornek' ? 2 : stage.id === 'pratik' ? 6 : 8, s.grade, s.mastery, run, s.attempts.slice(-MEMORY).map((a) => a.question_id)); }, [run, cat, stop]); // eslint-disable-line
   if (!valid) return <Navigate to="/ogrenci/moduller" replace />; const c = categoryOf(cat!); if (!s.allowed.includes(c.id)) return <Navigate to={`/ogrenci/moduller/${cat}`} replace />; const back = () => nav(`/ogrenci/moduller/${cat}`);
   const next = () => { setR(null); setRun(uid()); if (stop + 1 < TOTAL_STOPS) nav(`/ogrenci/moduller/${cat}/durak/${stop + 1}`); else back(); };
   if (r) return <Result r={r} title={`${c.world}: ${stage.name}`} sessionIds={[run]} onNext={next} nextLabel={stop + 1 < TOTAL_STOPS ? `Sıradaki: ${parseStop(stop + 1).stage.name}` : 'Dünyaya dön'} onAgain={() => { setR(null); setRun(uid()); }} onHome={back} />;

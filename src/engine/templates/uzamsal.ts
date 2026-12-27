@@ -3,7 +3,7 @@ import { Reject } from '../types.ts';
 import type { Rng } from '../rng.ts';
 import { COLORS, SHAPE_TR, SOLID_TR, buildOptions, cap, cellsKey, cellsScene, flipCells, isChiral, normCells, randomPoly, rotCells, sc, shape, allRots, type Cells } from '../scene.ts';
 import { foldNet, hexominoes, opposite, views } from '../spatial.ts';
-import { DISTINCT, OBJECTS } from '../objects.ts';
+import { distinct, OBJECTS } from '../objects.ts';
 import { obj } from '../scene.ts';
 
 const cat = 'uzamsal' as const;
@@ -20,12 +20,12 @@ function mutate(r: Rng, c: Cells): Cells {
 }
 const chiralPoly = (r: Rng, n: number) => { for (let t = 0; t < 200; t++) { const c = randomPoly(r, n); if (isChiral(c) && Math.max(...c.flat()) <= 3) return c; } throw new Reject('chiral'); };
 /** Yükseklikler arkadan öne ve sağdan... azalır; böylece her sütunun tepesi görünür */
-function heights(r: Rng, rows: number, cols: number, max: number): number[][] {
+export function heights(r: Rng, rows: number, cols: number, max: number): number[][] {
   const h = Array.from({ length: rows }, () => Array(cols).fill(0) as number[]);
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const lim = Math.min(i ? h[i - 1][j] : max, j ? h[i][j - 1] : max); h[i][j] = i === 0 && j === 0 ? r.int(Math.max(1, max - 1), max) : r.int(i + j < 2 ? Math.min(1, lim) : 0, lim); }
   return h;
 }
-const iso = (h: number[][], c: ColorName): Scene => ({ w: 300, h: 260, items: [{ k: 'iso', h, x: 150, y: 150, u: Math.min(44, 210 / (Math.max(h.length, h[0].length) + 1.2)), c }] });
+export const iso = (h: number[][], c: ColorName): Scene => ({ w: 300, h: 260, items: [{ k: 'iso', h, x: 150, y: 150, u: Math.min(44, 210 / (Math.max(h.length, h[0].length) + 1.2)), c }] });
 const bars = (v: number[], c: ColorName): Scene => cellsScene(v.flatMap((n, j) => Array.from({ length: n }, (_, i) => [-i, j] as [number, number])), c);
 const holeScene = (size: number, holes: [number, number][], fold?: 'v' | 'h' | 'vh'): Scene => {
   const u = 88 / size, items: Item[] = [{ k: 'rect', x: 6, y: 6, w: 88, h: 88, c: fold ? undefined : 'sari', stroke: 'gri', r: 2, dash: !!fold }];
@@ -156,7 +156,7 @@ export const uzamsal: Template[] = [
   {
     id: 'sp-perspektif', category: cat, name: 'Perspektif algılama', grades: [1, 2, 3], type: 'order',
     make({ r, d }) {
-      const k = d < 2 ? 3 : d < 4 ? 4 : 5; const o = r.sample(DISTINCT, k); const sizes = [96, 72, 54, 40, 29]; const xs = r.shuffle(Array.from({ length: k }, (_, i) => i));
+      const k = d < 2 ? 3 : d < 4 ? 4 : 5; const o = r.sample(distinct(r), k); const sizes = [96, 72, 54, 40, 29]; const xs = r.shuffle(Array.from({ length: k }, (_, i) => i));
       const depth = o.map((name, i) => ({ name, i })); const items: Item[] = [{ k: 'line', pts: [[60, 250], [235, 60]], c: 'gri', w: 4 }, { k: 'line', pts: [[420, 250], [245, 60]], c: 'gri', w: 4 }];
       depth.slice().reverse().forEach(({ name, i }) => { const y = 208 - i * (150 / (k - 1)); items.push(obj(name, 60 + xs[i] * (360 / (k - 1)) * (1 - i * 0.12) + i * 22, y, sizes[i])); });
       return { prompt: 'Bize en yakın olandan en uzak olana doğru sırala.', scene: { w: 480, h: 260, items }, play: { type: 'order', items: r.shuffle(o).map((x) => ({ id: x, scene: sc(obj(x)), text: OBJECTS[x].tr })) }, answer: o, explain: ['Bize yakın olan nesneler daha büyük ve daha aşağıda görünür.', 'Uzaklaştıkça küçülür ve ufka yaklaşır.'], hint: 'En büyük görünen hangisi?' };

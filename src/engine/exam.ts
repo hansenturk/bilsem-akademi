@@ -28,6 +28,7 @@ export const EXAM_TYPES: ExamType[] = [
 export interface Preset { id: string; title: string; kind: ExamKind; grade: Grade; categories: string[]; seed: string }
 export function presets(grade: Grade): Preset[] {
   const mk = (kind: ExamKind, title: string, seed: string, categories: string[] = []): Preset => ({ id: `hazir-${grade}-${seed}`, title, kind, grade, categories, seed });
-  return [mk('mini', 'Mini deneme 1', 'mini1'), mk('mini', 'Mini deneme 2', 'mini2'), mk('mini', 'Mini deneme 3', 'mini3'), mk('kisa', 'Kısa deneme 1', 'kisa1'), mk('kisa', 'Kısa deneme 2', 'kisa2'), mk('standart', 'Standart deneme 1', 'std1'), mk('standart', 'Standart deneme 2', 'std2'), mk('uzun', 'Uzun deneme', 'uzun1'),
+  const seri = (kind: ExamKind, ad: string, kod: string, n: number) => Array.from({ length: n }, (_, i) => mk(kind, `${ad} ${i + 1}`, `${kod}${i + 1}`));
+  return [...seri('mini', 'Mini deneme', 'mini', 4), ...seri('kisa', 'Kısa deneme', 'kisa', 4), ...seri('standart', 'Standart deneme', 'std', 4), ...seri('uzun', 'Uzun deneme', 'uzun', 4),
     ...CATEGORIES.filter((c) => c.id !== 'sanat').map((c) => mk('kategori', c.name, `kat-${c.id}`, [c.id]))];
 }

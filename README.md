@@ -60,13 +60,16 @@ tests/          unit, server (gerçek SQL), e2e (Playwright)
 ```
 
 - **Soru kimliği** `şablon~sınıf~seviye~anahtar` biçimindedir. Aynı kimlik her yerde aynı soruyu üretir; sunucu cevabı bu sayede kendisi yeniden hesaplar.
+- **İçerik sürümü**: anahtarın başındaki `2.` soru havuzunun sürümüdür (`CONTENT`, `src/engine/index.ts`). Şablonlar geniş havuzu yalnızca `r.yeni` iken kullanır, böylece eski kayıtlardaki sorular değişmez (`tests/unit/surum.test.ts`). Yayındaki bir havuzu ya da şablonu değiştirirken sürümü artırın.
+- **Tekrar önleme**: `nextRound` ve `freshen`, her sorunun özünü (`coreKey`: seçenek sırası ve çeldiriciler sayılmaz) öğrencinin son 600 sorusuyla karşılaştırır. Yeni soru kalmadıysa en uzun süre önce görülen gelir.
 - **Önce yerel**: her işlem tarayıcıya yazılır, sunucu modunda kuyrukla gönderilir. Bağlantı kesilse de çalışma sürer.
 - **Adaptif seviye** (`src/domain/adaptive.ts`): beceri başına 1-10. %85 ve üstü yükseltir, %60-84 korur, altı düşürür ve konu önerir. Süre hiçbir zaman ceza değildir.
 
 ### Yeni soru eklemek
 
 1. Kod yazmadan: Yönetici, Sorular, Görsel soru hazırla. Yayın için otomatik denetim ve önizlemede doğru çözüm şarttır.
-2. Yeni şablon: `src/engine/templates/` altına ekleyin. `tests/unit/engine.test.ts` şablonu bütün sınıf ve seviyelerde kendiliğinden sınar.
+2. Yeni şablon: `src/engine/templates/` altına ekleyin. `tests/unit/engine.test.ts` şablonu bütün sınıf ve seviyelerde kendiliğinden sınar. `tests/unit/cesitlilik.test.ts` her seviyede en az 16 farklı soru ister.
+3. Yeni bilmece, deyim, kelime ya da öykü: `src/engine/icerik.ts` listelerine satır ekleyin.
 
 ### Ücret ve sınırlar
 

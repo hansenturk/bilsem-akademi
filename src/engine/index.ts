@@ -14,8 +14,11 @@ import { sozel } from './templates/sozel.ts';
 import { kodlama } from './templates/kodlama.ts';
 import { muzik } from './templates/muzik.ts';
 import { sanat } from './templates/sanat.ts';
+import { yeniGorsel } from './templates/yeni-gorsel.ts';
+import { yeniMantik } from './templates/yeni-mantik.ts';
+import { yeniSozel } from './templates/yeni-sozel.ts';
 
-export const TEMPLATES: Template[] = [...gorsel, ...mantik, ...uzamsal, ...dikkat, ...hafiza, ...sayisal, ...sozel, ...kodlama, ...muzik, ...sanat];
+export const TEMPLATES: Template[] = [...gorsel, ...mantik, ...uzamsal, ...dikkat, ...hafiza, ...sayisal, ...sozel, ...kodlama, ...muzik, ...sanat, ...yeniGorsel, ...yeniMantik, ...yeniSozel];
 const MAP = new Map(TEMPLATES.map((t) => [t.id, t]));
 export const templateOf = (id: string) => MAP.get(id);
 /** Hata bildirimi sonrası yöneticinin durdurduğu şablonlar: yeni soru üretmez, eski kayıtlar okunmaya devam eder. */
@@ -31,18 +34,21 @@ export function optionCount(grade: Grade, level: number) {
 /** "Tek farklı olanı bul" sorularında yanlış seçeneklerin birbirinin aynı olması kuraldır. */
 const ODD = new Set(['va-farkli', 'mu-farkli']);
 
-/** Soru kimliği üretim bilgisinin tamamını taşır: şablon~sınıf~seviye~anahtar */
-export const questionId = (templateId: string, grade: number, level: number, seed: string) => `${templateId}~${grade}~${level}~${seed}`;
+/** İçerik sürümü: anahtarı bununla başlayan sorular genişletilmiş havuzlardan üretilir. Daha önce kaydedilmiş, işaretsiz kimlikler eski havuzla aynı soruyu vermeye devam eder. */
+export const CONTENT = '2.';
+/** Soru kimliği üretim bilgisinin tamamını taşır: şablon~sınıf~seviye~anahtar. Yeni kimlikler her zaman güncel içerik sürümüyle kurulur. */
+export const questionId = (templateId: string, grade: number, level: number, seed: string) => `${templateId}~${grade}~${level}~${seed.startsWith(CONTENT) ? seed : CONTENT + seed}`;
 const cache = new Map<string, Question>();
 
-export function generate(templateId: string, grade: Grade, level: number, seed: string): Question {
-  const id = questionId(templateId, grade, level, seed); const hit = cache.get(id); if (hit) return hit;
+export const generate = (templateId: string, grade: Grade, level: number, seed: string): Question => produce(questionId(templateId, grade, level, seed), templateId, grade, level, seed.startsWith(CONTENT) ? seed : CONTENT + seed);
+function produce(id: string, templateId: string, grade: Grade, level: number, seed: string): Question {
+  const hit = cache.get(id); if (hit) return hit;
   const t = MAP.get(templateId); if (!t) throw new Error(`Bilinmeyen şablon: ${templateId}`);
   if (!t.grades.includes(grade)) throw new Error(`${templateId} ${grade}. sınıfta kullanılmıyor`);
   const lv = Math.max(1, Math.min(10, Math.round(level))); let last: unknown;
   for (let a = 0; a < 60; a++) {
     try {
-      const c: Ctx = { r: new Rng(`${id}#${a}`), grade, level: lv, d: (grade - 1) * 2 + (lv - 1) * 0.5, n: optionCount(grade, lv) }; const dr = t.make(c);
+      const c: Ctx = { r: new Rng(`${id}#${a}`, seed.startsWith(CONTENT)), grade, level: lv, d: (grade - 1) * 2 + (lv - 1) * 0.5, n: optionCount(grade, lv) }; const dr = t.make(c);
       const q: Question = { ...dr, id, grade, category: t.category, skill: t.id, type: dr.play.type, level: lv, time: Math.round(dr.time ?? 25 + c.d * 4), xp: 8 + lv * 2, templateId, seed };
       const e = validate(q); if (e.length) throw new Error(e.join('; '));
       if (cache.size > 600) cache.clear(); cache.set(id, q); return q;
@@ -52,7 +58,7 @@ export function generate(templateId: string, grade: Grade, level: number, seed: 
 }
 export function fromId(id: string): Question {
   const [t, g, l, ...s] = id.split('~'); if (!t || !['1', '2', '3', '4'].includes(g) || !(Number(l) >= 1 && Number(l) <= 10) || !s.length) throw new Error('Geçersiz soru kimliği');
-  return generate(t, Number(g) as Grade, Number(l), s.join('~'));
+  return produce(id, t, Number(g) as Grade, Number(l), s.join('~'));
 }
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && new Set(a).size === a.length && a.every((x) => b.includes(x));
 

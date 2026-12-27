@@ -17,7 +17,7 @@ test('yeni üyeye bütün dünyalar, duraklar, oyunlar ve denemeler açık', asy
   await yeniUye(page); await go(page, '/ogrenci/moduller'); await expect(page.locator('main ol a')).toHaveCount(10); await expect(page.locator('main')).not.toContainText(/Premium|sonra açılır|kilitli/);
   await go(page, '/ogrenci/moduller/sanat'); await expect(page.locator('main ol a')).toHaveCount(12); await go(page, '/ogrenci/moduller/kodlama/durak/10'); await expect(page.locator('[data-q]')).toBeVisible();
   await go(page, '/ogrenci/oyunlar'); await expect(page.locator('main')).not.toContainText('Premium'); await go(page, '/ogrenci/oyunlar/tangram'); await expect(page.locator('[data-tangram]')).toBeVisible();
-  await go(page, '/ogrenci/denemeler'); await expect(page.getByRole('button', { name: /soru, \d+ dk/ })).toHaveCount(17); await expect(page.locator('main button:disabled')).toHaveCount(0); await expect(page.locator('main')).not.toContainText('Premium');
+  await go(page, '/ogrenci/denemeler'); await expect(page.getByRole('button', { name: /soru, \d+ dk/ })).toHaveCount(29); await expect(page.locator('main button:disabled')).toHaveCount(0); await expect(page.locator('main')).not.toContainText('Premium');
 });
 test('üye olmadan da sınırsız çözülür', async ({ page }) => { await go(page, '/ornek/2'); for (let i = 0; i < 12; i++) { await coz(page); await page.getByRole('button', { name: 'Sonraki soru' }).click(); } await expect(page.getByText('Soru 13', { exact: true })).toBeVisible(); });
 test('hiçbir sayfada ücret ya da üyelik planı geçmez', async ({ page }) => {
@@ -25,3 +25,11 @@ test('hiçbir sayfada ücret ya da üyelik planı geçmez', async ({ page }) => 
   await demo(page, 'parent', 'Veli'); await go(page, '/veli/hesap'); await expect(page.locator('main')).not.toContainText(/Premium|Üyelik/); await page.getByRole('button', { name: 'Çıkış' }).click(); await demo(page, 'admin', 'Yönetici'); await expect(page.locator('body')).not.toContainText(/Üyelik/);
 });
 test('telefonda çalışma ekranının düğmeleri taşmaz', async ({ page }) => { await page.setViewportSize({ width: 360, height: 740 }); await demo(page, 'student', 'Deniz'); await go(page, '/ogrenci/calis?kat=mantik'); await coz(page); await expect(page.getByRole('button', { name: 'Bitir', exact: true })).toBeInViewport(); await expect(page.getByRole('button', { name: 'Sonraki soru' })).toBeInViewport(); expect(await overflow(page)).toBeLessThanOrEqual(0); });
+test('yeni deneme her seferinde başka sorularla kurulur', async ({ page }) => {
+  const err = watch(page); await demo(page, 'student', 'Deniz'); const kur = async () => { await go(page, '/ogrenci'); await go(page, '/ogrenci/denemeler'); await page.getByRole('button', { name: /^Yeni mini deneme/ }).click(); await page.getByRole('button', { name: 'Sınavı başlat' }).click(); await expect(page.getByRole('timer')).toBeVisible(); const ids = (await rows<{ question_ids: string[] }>(page, 'exam_attempts')).at(-1)!.question_ids; await page.getByRole('button', { name: 'Bitir', exact: true }).click(); await page.getByRole('button', { name: 'Bitir ve sonucu gör' }).click(); return ids; };
+  const a = await kur(), b = await kur(); expect(a).toHaveLength(10); expect(b).toHaveLength(10); expect(a.filter((x) => b.includes(x))).toEqual([]); expect(err).toEqual([]);
+});
+test('uzun kelimeler kutudan taşmaz', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 }); await demo(page, 'student', 'Deniz');
+  for (const id of ['ve-alfabe~4~8~2.goz', 've-harf~4~8~2.goz', 've-hece~3~8~2.goz', 'at-kod~4~8~2.goz', 've-alfabe~2~2~2.goz']) { await go(page, `/ogrenci/calis?soru=${encodeURIComponent(id)}`); await expect(page.locator(`[data-q="${id}"]`)).toBeVisible(); const tasan = await page.locator('[data-q] button').evaluateAll((bs) => bs.filter((b) => [...b.querySelectorAll('span')].some((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0)).map((b) => b.textContent)); expect(tasan, id).toEqual([]); expect(await overflow(page)).toBeLessThanOrEqual(0); }
+});

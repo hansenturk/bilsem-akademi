@@ -1,7 +1,7 @@
 import type { ColorName, Item, Option, Scene, ShapeName, Template } from '../types.ts';
 import { Reject } from '../types.ts';
 import type { Rng } from '../rng.ts';
-import { DISTINCT, OBJECTS } from '../objects.ts';
+import { distinct, OBJECTS } from '../objects.ts';
 import { COLORS, COLOR_TR, SHAPES, SHAPE_TR, buildOptions, cap, obj, sc, sceneKey, shape } from '../scene.ts';
 import { scatter } from '../layout.ts';
 
@@ -98,7 +98,7 @@ export const gorsel: Template[] = [
   {
     id: 'va-golge', category: cat, name: 'Gölge eşleştirme', grades: [1, 2, 3], type: 'single',
     make({ r, d, n }) {
-      const [me, ...others] = r.sample(DISTINCT, 6);
+      const [me, ...others] = r.sample(distinct(r), 6);
       const wrong: Omit<Option, 'id'>[] = d < 2.5 ? others.map(silOpt) : [
         { scene: sc(obj(me, 50, 50, 78, { sil: true, rot: 180 })), why: 'Gölge baş aşağı duruyor.' }, { scene: sc(obj(me, 50, 50, 78, { sil: true, rot: 90 })), why: 'Gölge yan dönmüş.' }, ...others.map(silOpt)];
       if (d >= 2.5 && ['cam', 'yildiz', 'kiraz'].includes(me)) throw new Reject('simetri');
@@ -109,7 +109,7 @@ export const gorsel: Template[] = [
   {
     id: 'va-siluet', category: cat, name: 'Silüet tanıma', grades: [1, 2, 3], type: 'match',
     make({ r, d }) {
-      const k = d < 2 ? 3 : d < 4 ? 4 : 5; const xs = r.sample(DISTINCT, k);
+      const k = d < 2 ? 3 : d < 4 ? 4 : 5; const xs = r.sample(distinct(r), k);
       return {
         prompt: 'Her resmi kendi silüetiyle eşleştir.',
         play: { type: 'match', left: xs.map((x) => ({ id: x, scene: sc(obj(x)) })), right: r.shuffle(xs).map((x) => ({ id: 's-' + x, scene: silOpt(x).scene })) },
@@ -121,7 +121,7 @@ export const gorsel: Template[] = [
     id: 'va-gizli', category: cat, name: 'Gizli nesneyi bulma', grades: [1, 2, 3, 4], type: 'hotspot',
     make({ r, d }) {
       const count = Math.min(40, Math.round(10 + d * 3)), pick = d < 3 ? 1 : d < 6 ? 2 : 3;
-      const [target, ...rest] = r.sample(DISTINCT, 9); const cell = count < 20 ? 78 : 58;
+      const [target, ...rest] = r.sample(distinct(r), 9); const cell = count < 20 ? 78 : 58;
       const pts = scatter(r, count, 480, 340, cell, 0.12);
       const items = pts.map((p, i): Item => obj(i < pick ? target : r.pick(rest), p.x, p.y, cell * r.pick([0.62, 0.72]), { rot: d < 2 ? 0 : r.pick([-30, -15, 0, 15, 30]), c: d > 4 ? OBJECTS[target].c : undefined }));
       return {
@@ -166,7 +166,7 @@ export const gorsel: Template[] = [
     id: 'va-yapboz', category: cat, name: 'Yapboz tamamlama', grades: [1, 2, 3, 4], type: 'jigsaw',
     make({ r, d }) {
       const [rows, cols] = d < 2 ? [2, 2] : d < 5 ? [2, 3] : [3, 3]; const W = cols * 100, H = rows * 100;
-      const cs = r.sample(COLORS, 5), os = r.sample(DISTINCT, rows * cols);
+      const cs = r.sample(COLORS, 5), os = r.sample(distinct(r), rows * cols);
       const items: Item[] = [{ k: 'rect', x: 0, y: 0, w: W, h: H, c: 'beyaz' }, shape('daire', cs[0], W * 0.5, H * 0.5, Math.min(W, H) * 0.9, { fill: 'outline' }), { k: 'line', pts: [[0, H * 0.7], [W * 0.35, H * 0.45], [W * 0.7, H * 0.72], [W, H * 0.4]], c: cs[1], w: 9 }, { k: 'line', pts: [[W * 0.15, 0], [W * 0.55, H]], c: cs[2], w: 7 }];
       for (let i = 0; i < rows * cols; i++) items.push(obj(os[i], (i % cols) * 100 + 50 + r.int(-14, 14), Math.floor(i / cols) * 100 + 50 + r.int(-14, 14), 50));
       const id = Array.from({ length: rows * cols }, (_, i) => i); let start = r.shuffle(id);

@@ -1,6 +1,7 @@
 import type { Cmd, Item, MazeSpec, ShapeName, Template } from '../types.ts';
 import { Reject } from '../types.ts';
 import { DIRS, CMD_TR, mazeScene, programScene, randomMaze, reaches, run, solvePath, solveProgram } from '../maze.ts';
+import { ROUT2, wide } from '../icerik.ts';
 import { COLORS, SHAPE_TR, buildOptions, cap, sc, shape } from '../scene.ts';
 
 const cat = 'kodlama' as const;
@@ -26,7 +27,7 @@ export const kodlama: Template[] = [
     const o = buildOptions(r, { text: `${i + 1}. komut` }, r.shuffle(bad.map((_, j) => j).filter((j) => j !== i)).map((j) => ({ text: `${j + 1}. komut`, why: 'Bu komutu değiştirmek robotu yıldıza ulaştırmıyor.' })), n); const g = mazeScene(m), p = programScene(bad, true), w = Math.max(g.w, p.w), gx = (w - g.w) / 2, px = (w - p.w) / 2; const mv = (it: Item, dx: number, dy: number): Item => (it.k === 'line' ? { ...it, pts: it.pts.map(([x, y]) => [x + dx, y + dy] as [number, number]) } : { ...it, x: it.x + dx, y: it.y + dy });
     return { prompt: 'Robot yıldıza ulaşamıyor. Hangi komut hatalı?', scene: { w, h: g.h + p.h + 14, items: [...g.items.map((x) => mv(x, gx, 0)), ...p.items.map((x) => mv(x, px, g.h + 14))] }, play: { type: 'single', options: o.options }, answer: o.answer, explain: [`${i + 1}. komut "${CMD_TR[bad[i]]}" değil, "${CMD_TR[s[i]]}" olmalı.`, 'Programı adım adım izleyince robotun nerede yoldan çıktığı görülür.'], hint: 'Robotu her komutta bir adım ilerlet. Nerede şaşırıyor?', time: 70 }; } },
   { id: 'co-sira', category: cat, name: 'Adım sıralama', grades: [1, 2, 3], type: 'order', make({ r, d }) {
-    const k = d < 2 ? 3 : 4; const [h, s] = r.pick(ROUT.filter((x) => x[1].length >= k)); const a = r.int(0, s.length - k); const xs = s.slice(a, a + k).map((text, i) => ({ id: 'k' + i, text }));
+    const k = d < 2 ? 3 : 4; const [h, s] = r.pick(wide(r, ROUT, ROUT2).filter((x) => x[1].length >= k)); const a = r.int(0, s.length - k); const xs = s.slice(a, a + k).map((text, i) => ({ id: 'k' + i, text }));
     return { prompt: `${h} için adımları doğru sıraya koy.`, play: { type: 'order', items: r.shuffle(xs) }, answer: xs.map((x) => x.id), explain: xs.map((x, i) => `${i + 1}. ${x.text}`), hint: 'Bilgisayar da adımları sırayla uygular. İlk adım ne?' }; } },
   { id: 'co-dongu', category: cat, name: 'Tekrar blokları', grades: [3, 4], type: 'single', make({ r, d, n }) {
     const N = 5; const blocks: Cmd[][] = [['ileri'], ['ileri', 'ileri'], ['ileri', 'sag'], ['ileri', 'sol'], ['ileri', 'sag', 'ileri', 'sol'], ['ileri', 'sol', 'ileri', 'sag'], ['ileri', 'ileri', 'sag'], ['sag', 'ileri'], ['sol', 'ileri']]; const tail: Cmd[][] = [[], ['ileri'], ['sag', 'ileri'], ['sol', 'ileri']];

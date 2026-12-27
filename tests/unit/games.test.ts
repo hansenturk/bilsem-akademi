@@ -14,5 +14,5 @@ import { GAMES } from '../../src/games/catalog.ts';
 import { templateOf } from '../../src/engine/index.ts';
 describe('ritim ve oyun listesi', () => {
   it('ritimde tempo farkı kabul edilir, aralık karışıklığı edilmez', () => { expect(rhythmCheck([400, 800], [0, 500, 1500], 0.5)).toBe(true); expect(rhythmCheck([400, 800], [0, 800, 1200], 0.5)).toBe(false); expect(rhythmCheck([400, 800], [0, 400], 0.5)).toBe(false); });
-  it('15 oyun var ve motor tabanlı olanların her sınıfta sorusu var', () => { expect(GAMES.length).toBe(15); for (const g of GAMES) if (g.skills) for (const gr of [1, 2, 3, 4] as const) expect(g.skills.some((k) => templateOf(k)?.grades.includes(gr)), `${g.id} ${gr}`).toBe(true); });
+  it('19 oyun var ve motor tabanlı olanların her sınıfta sorusu var', () => { expect(GAMES.length).toBe(19); for (const g of GAMES) if (g.skills) for (const gr of [1, 2, 3, 4] as const) expect(g.skills.some((k) => templateOf(k)?.grades.includes(gr)), `${g.id} ${gr}`).toBe(true); });
 });

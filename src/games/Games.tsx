@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { categoryOf } from '../config/categories.ts';
-import { pickQuestions } from '../domain/adaptive.ts';
+import { MEMORY, freshen, pickQuestions } from '../domain/adaptive.ts';
 import { templateOf } from '../engine/index.ts';
 import { Icon } from '../components/icons.tsx';
 import { Mascot } from '../components/Mascot.tsx';
@@ -25,7 +25,7 @@ export function GamePlay() { const { id } = useParams(); const { list } = useOpe
 function Run({ g }: { g: GameDef }) {
   const s = useStudent(), nav = useNavigate(), c = categoryOf(g.category); const wins = s.sessions.filter((x) => x.game_id === g.id && x.stars >= 2).length; const [stage, setStage] = useState(() => Math.min(STAGES_PER_GAME, 1 + wins)); const [seed, setSeed] = useState(uid); const [done, setDone] = useState<{ stars: number; note: string } | null>(null); const t0 = useRef(Date.now()); const d = difficulty(s.grade, stage); const home = () => nav('/ogrenci/oyunlar'); useEffect(() => { t0.current = Date.now(); setDone(null); }, [seed, stage]); const [round, setRound] = useState(false);
   const save = (stars: number, note: string, total = 3, correct = stars, ms = Date.now() - t0.current) => { finishSession({ student_id: s.id, kind: 'game', category_id: g.category, game_id: g.id, assignment_id: null, total, correct, stars, ms }); sfx.win(); setDone({ stars, note }); };
-  const ids = useMemo(() => { if (!g.skills) return []; const ok = g.skills.filter((k) => templateOf(k)?.grades.includes(s.grade)); return Array.from({ length: 5 }, (_, i) => pickQuestions({ grade: s.grade, skill: ok[i % ok.length], count: 1, mastery: [], seed: `${seed}${i}`, level: Math.min(10, stage * 2) })[0]); }, [g, seed, stage, s.grade]); const Game = UI[g.id];
+  const ids = useMemo(() => { if (!g.skills) return []; const ok = g.skills.filter((k) => templateOf(k)?.grades.includes(s.grade)); return freshen(Array.from({ length: 5 }, (_, i) => pickQuestions({ grade: s.grade, skill: ok[i % ok.length], count: 1, mastery: [], seed: `${seed}${i}`, level: Math.min(10, stage * 2) })[0]), s.attempts.slice(-MEMORY).map((a) => a.question_id)); }, [g, seed, stage, s.grade]); const Game = UI[g.id];
   if (g.skills && round && !done) return <Player key={seed + stage} ids={ids} title={g.name} category={g.category} context="game" studentId={s.id} sessionId={seed} onExit={() => setRound(false)} onFinish={(r) => { save(r.correct / r.total >= 0.9 ? 3 : r.correct / r.total >= 0.6 ? 2 : 1, `${r.total} turun ${r.correct} tanesini kendi başına çözdün.`, r.total, r.correct, r.ms); setRound(false); }} />;
   const again = (n = stage) => { setStage(n); setSeed(uid()); setDone(null); if (g.skills) setRound(true); };
   return <div className="min-h-dvh flex flex-col" style={{ background: c.soft }}><Burst on={!!done} /><header className="bg-white border-b-2 border-line"><div className="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 flex items-center gap-3"><button className="size-11 grid place-items-center rounded-xl hover:bg-navy/5" onClick={home} aria-label="Oyundan çık"><Icon n="X" /></button><h1 className="text-xl flex-1 min-w-0 truncate">{g.name}</h1><button className="btn-ghost !px-3" onClick={() => again()} aria-label="Yeniden başlat"><Icon n="Repeat" size={20} /><span className="hidden sm:inline">Yeniden başlat</span></button></div></header>

@@ -1,7 +1,7 @@
 import type { Attempt, Mastery } from '../data/schema.ts';
 import { CATEGORIES } from '../config/categories.ts';
 import type { Grade } from '../config/grades.ts';
-import { contentKey } from '../engine/bank.ts';
+import { coreKey } from '../engine/bank.ts';
 import { fromId, questionId, templatesFor } from '../engine/index.ts';
 import { Rng } from '../engine/rng.ts';
 import { pct, sum } from '../lib/util.ts';
@@ -31,17 +31,29 @@ export function strengths(attempts: Pick<Attempt, 'category_id' | 'correct'>[]) 
   return { strong: s.filter((x) => x.rate >= 75).slice(0, 3), weak: [...s].reverse().filter((x) => x.rate < 75).slice(0, 3) };
 }
 /** Bir kategoride sıradaki sorular: az çalışılmış ve zorlanılan becerilere öncelik, seviye beceriye göre */
-export function pickQuestions(o: { grade: Grade; category?: string; skill?: string; count: number; mastery: Mastery[]; seed: string; level?: number | null; open?: boolean; /** Verilirse yalnızca bu kategoriler */ allowed?: string[] }): string[] {
+export function pickQuestions(o: { grade: Grade; category?: string; skill?: string; count: number; mastery: Mastery[]; seed: string; level?: number | null; open?: boolean; /** Verilirse yalnızca bu kategoriler */ allowed?: string[]; /** Son günlerde sık gelen beceriler geri plana düşer */ yorgun?: (skill: string) => number }): string[] {
   const r = new Rng(o.seed), by = new Map(o.mastery.map((m) => [m.skill_id, m])); const pool = templatesFor(o.grade, o.category).filter((t) => !o.allowed || o.allowed.includes(t.category)).filter((t) => (o.skill ? t.id === o.skill : o.open || !t.open)); if (!pool.length) return [];
-  const need = (id: string) => { const m = by.get(id); if (!m) return 2; const rate = m.recent.length ? sum(m.recent) / m.recent.length : 0.7; return (rate < 0.6 ? 0 : rate < 0.85 ? 2 : 4) + Math.min(3, m.attempts / 15); };
-  const ranked = r.shuffle(pool).sort((a, b) => need(a.id) - need(b.id)); const spread = Math.min(ranked.length, Math.max(3, Math.ceil(o.count * 0.8)));
+  const need = (id: string) => { const m = by.get(id); if (!m) return 2; const rate = m.recent.length ? sum(m.recent) / m.recent.length : 0.7; return (rate < 0.6 ? 0 : rate < 0.85 ? 2 : 4) + Math.min(3, m.attempts / 15); }; const sira = (id: string) => need(id) + (o.yorgun?.(id) ?? 0);
+  const ranked = r.shuffle(pool).sort((a, b) => sira(a.id) - sira(b.id)); const spread = Math.min(ranked.length, Math.max(3, Math.ceil(o.count * 0.8)));
   return Array.from({ length: o.count }, (_, i) => { const t = ranked[i % spread]; return questionId(t.id, o.grade, o.level ?? by.get(t.id)?.level ?? 1, `${o.seed}-${i}`); });
 }
-const keyOf = (id: string) => { try { return contentKey(fromId(id)); } catch { return id; } };
-/** Sınırsız çalışmanın sıradaki turu: pickQuestions ile aynı seçim, ama yakın zamanda görülen içerik yerine yenisi aranır.
- *  Az sayıda farklı sorusu olan becerilerde yeni içerik bulunamazsa soru yine gelir; akış hiçbir zaman durmaz. */
+const ozler = new Map<string, string>();
+const ozOf = (id: string) => { let k = ozler.get(id); if (k === undefined) { try { k = coreKey(fromId(id)); } catch { k = id; } if (ozler.size > 6000) ozler.clear(); ozler.set(id, k); } return k; };
+/** Tekrar denetiminde geriye doğru bakılan soru sayısı: günde 30 soruyla yaklaşık üç hafta */
+export const MEMORY = 600;
+/** Her sorunun özünü öğrencinin son 600 sorusuyla karşılaştırır, görülmüşse aynı beceri ve seviyede yenisini arar.
+ *  Görülmemiş soru bulunamazsa en uzun süre önce görülen gelir; akış hiçbir zaman durmaz. seen: eskiden yeniye soru kimlikleri. */
+export function freshen(ids: string[], seen: string[]): string[] {
+  const son = new Map<string, number>(); seen.slice(-MEMORY).forEach((id, i) => son.set(ozOf(id), i)); let t = MEMORY;
+  return ids.map((id) => {
+    let x = id, eski = Infinity; for (let k = 0; k <= 24; k++) { const y = k ? `${id}-${k}` : id, s = son.get(ozOf(y)) ?? -1; if (s < eski) { x = y; eski = s; } if (eski < 0) break; }
+    son.set(ozOf(x), t++); return x;
+  });
+}
+/** Sınırsız çalışmanın sıradaki turu: son 40 soruda az gelen becerilere yer açar, görülmüş soruları yenisiyle değiştirir. */
 export function nextRound(o: Parameters<typeof pickQuestions>[0], seen: string[]): string[] {
-  const keys = new Set(seen.map(keyOf)); return pickQuestions(o).map((id) => { let x = id; for (let k = 1; keys.has(keyOf(x)) && k <= 12; k++) x = `${id}-${k}`; keys.add(keyOf(x)); return x; });
+  const sik = new Map<string, number>(); seen.slice(-40).forEach((id) => { const k = id.split('~')[0]; sik.set(k, (sik.get(k) ?? 0) + 1); });
+  return freshen(pickQuestions({ yorgun: (k) => Math.min(4, (sik.get(k) ?? 0) * 0.8), ...o }), seen);
 }
 export interface PlanItem { category: string; count: number; reason: string; lesson: boolean }
 /** Günün çalışma programı: aynı gün içinde sabit, performansa göre her gün değişir. */

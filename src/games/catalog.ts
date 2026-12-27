@@ -17,6 +17,10 @@ export const GAMES: GameDef[] = [
   { id: 'hanoi', name: 'Hanoi Kulesi', how: 'Kuleyi sağdaki direğe taşı. Büyük halka küçüğün üstüne konmaz.', category: 'kodlama', icon: 'TowerControl' },
   { id: 'denge', name: 'Denge bulmacası', how: 'Bütün ağırlıkları kefelere dağıt, terazi dengede kalsın.', category: 'sayisal', icon: 'Scale' },
   { id: 'kup', name: 'Küp ve blok sayma', how: 'Görünmeyen küpleri de düşünerek say.', category: 'uzamsal', icon: 'Box', skills: ['sp-blok', 'sp-gorunum'] },
+  { id: 'piksel', name: 'Piksel ressamı', how: 'Örneğe ya da koda bak, doğru kareleri boya.', category: 'kodlama', icon: 'Paintbrush', skills: ['va-kopya', 'co-piksel'] },
+  { id: 'dedektif', name: 'Küçük dedektif', how: 'İpuçlarını birleştir, aranan şekli ve kişiyi bul.', category: 'mantik', icon: 'Footprints', skills: ['lo-ipucu', 'lo-kim'] },
+  { id: 'bilmece', name: 'Bilmece kutusu', how: 'İki ipucunu dinle, ne olduğunu tahmin et.', category: 'sozel', icon: 'MessageCircle', skills: ['ve-bilmece', 've-hece', 've-harf'] },
+  { id: 'hatirla', name: 'Aklında tut', how: 'Bak, sakla, sonra hepsini hatırla.', category: 'hafiza', icon: 'Library', skills: ['me-liste', 'me-es', 'me-tersayi'] },
 ];
 export const STAGES_PER_GAME = 5;
 /** 1 (1. sınıf, 1. aşama) - 8 (4. sınıf, 5. aşama) */
