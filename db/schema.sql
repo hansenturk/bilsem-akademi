@@ -47,8 +47,8 @@ create table if not exists daily_tasks (id text primary key, student_id text not
 create table if not exists portfolio_items (id text primary key, student_id text not null references users on delete cascade, question_id text not null, prompt text not null, drawing jsonb not null, note text, created_at timestamptz not null);
 create index if not exists portfolio_student on portfolio_items (student_id);
 
-create table if not exists subscriptions (id text primary key, owner_id text not null references users on delete cascade, plan text not null check (plan in ('ucretsiz','premium','kurumsal')), status text not null check (status in ('aktif','bitti')), seats int not null default 0 check (seats >= 0), license_key text, provider text not null, starts_at timestamptz not null, ends_at timestamptz);
-create index if not exists subs_owner on subscriptions (owner_id, status);
+-- Platform ücretsizdir; eski kurulumlardaki üyelik tablosu kaldırılır.
+drop table if exists subscriptions;
 create table if not exists activity_logs (id text primary key, actor_id text not null, student_id text, action text not null, detail text not null default '', created_at timestamptz not null default now());
 create table if not exists content_reports (id text primary key, reporter_id text not null references users on delete cascade, question_id text not null, reason text not null check (length(reason) <= 200), status text not null default 'acik' check (status in ('acik','cozuldu')), created_at timestamptz not null default now());
 create table if not exists consent_records (id text primary key, student_id text not null references users on delete cascade, given_by text not null, kind text not null, version text not null, granted boolean not null, created_at timestamptz not null default now());
@@ -64,13 +64,13 @@ create or replace function is_teacher_of(s text) returns boolean language sql st
 create or replace function owns_class(c text) returns boolean language sql stable security definer set search_path = public as $$ select exists (select 1 from classrooms where id = c and teacher_id = app_uid()) $$;
 create or replace function in_class(c text) returns boolean language sql stable security definer set search_path = public as $$ select exists (select 1 from classroom_students cs where cs.classroom_id = c and (cs.student_id = app_uid() or is_parent_of(cs.student_id))) $$;
 create or replace function can_view(s text) returns boolean language sql stable security definer set search_path = public as $$ select app_role() is not null and (s = app_uid() or app_role() = 'admin' or is_parent_of(s) or is_teacher_of(s)) $$;
-create or replace function my_owner(o text) returns boolean language sql stable security definer set search_path = public as $$ select exists (select 1 from parent_student_relations where student_id = app_uid() and parent_id = o) or exists (select 1 from classroom_students cs join classrooms c on c.id = cs.classroom_id where cs.student_id = app_uid() and c.teacher_id = o) $$;
+drop function if exists my_owner(text);
 create or replace function sees_exam(e text) returns boolean language sql stable security definer set search_path = public as $$ select exists (select 1 from exams x where x.id = e and (x.created_by = app_uid() or app_role() = 'admin' or (x.status = 'yayinda' and (case when x.classroom_id is null then x.grade = (select grade from student_profiles where id = app_uid()) else in_class(x.classroom_id) end or exists (select 1 from assignments a where a.exam_id = x.id and a.student_id = app_uid()))))) $$;
 create or replace function owns_exam(e text) returns boolean language sql stable security definer set search_path = public as $$ select exists (select 1 from exams where id = e and created_by = app_uid()) $$;
 
 grant usage on schema public to app_user;
 do $$ declare t text; begin
-  foreach t in array array['users','student_profiles','parent_student_relations','teacher_profiles','classrooms','classroom_students','categories','questions','question_attempts','module_progress','practice_sessions','exams','exam_questions','exam_attempts','exam_answers','skill_mastery','student_achievements','daily_tasks','assignments','subscriptions','activity_logs','content_reports','consent_records','platform_settings','portfolio_items','announcements','deletion_requests','skills','question_templates','learning_modules','achievements'] loop
+  foreach t in array array['users','student_profiles','parent_student_relations','teacher_profiles','classrooms','classroom_students','categories','questions','question_attempts','module_progress','practice_sessions','exams','exam_questions','exam_attempts','exam_answers','skill_mastery','student_achievements','daily_tasks','assignments','activity_logs','content_reports','consent_records','platform_settings','portfolio_items','announcements','deletion_requests','skills','question_templates','learning_modules','achievements'] loop
     execute format('alter table %I enable row level security', t); execute format('grant select, insert, update, delete on %I to app_user', t);
   end loop;
   foreach t in array array['credentials','sessions'] loop execute format('alter table %I enable row level security', t); execute format('revoke all on %I from app_user', t); end loop;
@@ -107,8 +107,6 @@ create policy oku on exams for select to app_user using (created_by = app_uid() 
 create policy yaz on exams for all to app_user using (created_by = app_uid()) with check (created_by = app_uid() and (app_role() = 'admin' or (app_role() = 'teacher' and owns_class(classroom_id))));
 create policy oku on exam_questions for select to app_user using (sees_exam(exam_id));
 create policy yaz on exam_questions for all to app_user using (owns_exam(exam_id)) with check (owns_exam(exam_id));
-create policy oku on subscriptions for select to app_user using (owner_id = app_uid() or my_owner(owner_id) or app_role() = 'admin');
-create policy yonet on subscriptions for all to app_user using (app_role() = 'admin') with check (app_role() = 'admin');
 create policy oku on activity_logs for select to app_user using (app_role() = 'admin');
 create policy ekle on content_reports for insert to app_user with check (reporter_id = app_uid());
 create policy oku on content_reports for select to app_user using (reporter_id = app_uid() or app_role() = 'admin');

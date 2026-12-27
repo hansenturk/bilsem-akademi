@@ -5,7 +5,7 @@ import { demo, rows, solve, watch, go } from './yardim.ts';
 const picks = new Map<string, string>(); for (const t of TEMPLATES) { const g = t.grades.includes(2) ? 2 : t.grades[0]; const id = questionId(t.id, g, 3, 'e2e'), q = fromId(id); const k = q.play.type === 'maze' ? `maze-${q.play.maze.mode}` : q.play.type + (q.stimulus ? `-${q.stimulus.kind}` : ''); if (!picks.has(k)) picks.set(k, id); }
 for (const [type, id] of picks) test(`soru türü: ${type}`, async ({ page }) => {
   const err = watch(page); await demo(page, 'student', 'Deniz'); await go(page, `/ogrenci/calis?soru=${encodeURIComponent(id)}`); await solve(page, id); await page.getByRole('button', { name: type === 'draw' ? 'Bitirdim' : 'Kontrol et' }).click();
-  await expect(page.getByRole('button', { name: 'Sonucu gör' })).toBeVisible(); const a = (await rows<{ question_id: string; correct: boolean; response: unknown }>(page, 'question_attempts')).filter((x) => x.question_id === id); expect(a.length).toBe(1); expect(a[0].correct).toBe(true);
+  await expect(page.getByRole('button', { name: 'Sonraki soru' })).toBeVisible(); const a = (await rows<{ question_id: string; correct: boolean; response: unknown }>(page, 'question_attempts')).filter((x) => x.question_id === id); expect(a.length).toBe(1); expect(a[0].correct).toBe(true);
   if (type === 'draw') { expect((await rows(page, 'portfolio_items')).length).toBeGreaterThan(0); } expect(err).toEqual([]);
 });
 test('yanlış cevapta yapıcı geri bildirim, ipucu ve adım adım çözüm', async ({ page }) => {

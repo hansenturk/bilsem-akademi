@@ -51,7 +51,7 @@ create role app_user nologin; grant app_user to uygulama_kullanicisi;
 src/engine/     Soru motoru: şablonlar, çeldiriciler, doğrulama, sınav kurucu (React'ten bağımsız)
 src/domain/     Adaptif seviye, ödüller, raporlar, soru editörü kuralları
 src/data/       Tablo tipleri ve yerel depo (repository katmanı)
-src/services/   Backend arayüzü (demo ve http), yetki, ilerleme, ödeme sözleşmesi
+src/services/   Backend arayüzü (demo ve http), yetki, ilerleme
 src/games/      Oyun kuralları (logic, rhythm) ve ekranları (ui)
 src/pages/      public, student, parent, teacher, admin, shared
 server/         Fastify API: oturum, eşitleme, sunucu tarafı doğrulama
@@ -68,15 +68,15 @@ tests/          unit, server (gerçek SQL), e2e (Playwright)
 1. Kod yazmadan: Yönetici, Sorular, Görsel soru hazırla. Yayın için otomatik denetim ve önizlemede doğru çözüm şarttır.
 2. Yeni şablon: `src/engine/templates/` altına ekleyin. `tests/unit/engine.test.ts` şablonu bütün sınıf ve seviyelerde kendiliğinden sınar.
 
-### Ödeme bağlamak
+### Ücret ve sınırlar
 
-Bağlı bir ödeme sağlayıcısı **yoktur**; uygulama ödeme almaz ve almış gibi davranmaz. Üyelikleri yönetici tanımlar. iyzico ya da PayTR için `src/services/payment.ts` içindeki `PaymentProvider` sözleşmesini uygulayın; ödeme sayfası açma ve geri bildirim (callback) doğrulaması sunucuda yapılmalıdır.
+Platform ücretsizdir ve ticari amacı yoktur. Üyelik planı, ödeme, günlük soru sınırı ya da kilitli içerik bulunmaz. Serbest çalışma sınırsızdır: her 10 soruluk tur bitince yenisi kendiliğinden gelir (`nextRound`). Yalnızca ödevler ve denemeler belirli sayıda soru içerir. Yönetici bir kategori, oyun ya da şablonu geçici olarak kapatabilir.
 
 ## Güvenlik
 
 - Parolalar scrypt ile özetlenir; oturum anahtarının yalnızca özeti saklanır. Çerez HttpOnly, SameSite=Strict.
 - Bütün tablolarda satır düzeyi güvenlik açıktır. İstekler düşük yetkili `app_user` rolüyle çalışır: öğretmen yalnızca kendi sınıfını, veli yalnızca kendi çocuğunu görür.
-- Doğruluk, XP, beceri düzeyi, rozet koşulu ve ücretsiz günlük soru sınırı sunucuda hesaplanır.
+- Doğruluk, XP, beceri düzeyi ve rozet koşulu sunucuda hesaplanır.
 - Beşinci hatalı girişten sonra hesap 1, 2, 4... dakika (en çok 60) kilitlenir. Giriş uçları IP başına dakikada 60, API oturum başına 300 istekle sınırlıdır.
 - Çocuktan e-posta, soyadı, doğum tarihi, fotoğraf istenmez. Hesap veli onayı ya da öğretmen beyanı olmadan açılmaz. Veli onayı geri çektiğinde öğrencinin bütün verisi silinir.
 
@@ -100,7 +100,6 @@ TEST_DATABASE_URL=postgres://... npx vitest run tests/server   # boş bir Postgr
 
 - Sorular cihazda üretildiği için teknik bilgisi olan biri doğru cevabı çıkarabilir. Sunucu cevabı doğrular ama gözetimli sınav güvenliği sağlamaz.
 - Oyun yıldızları istemciden gelir; sunucu yalnızca sınırlarını denetler.
-- Ücretsiz planda günlük soru sınırını sunucu da uygular; dünya, oyun ve deneme kısıtları yalnızca arayüzdedir.
 - Çalgı sesleri sentezlenir, gerçek kayıt değildir. Sesli okuma cihazdaki Türkçe sese bağlıdır.
 - "PDF kaydet" tarayıcının yazdırma penceresini açar.
 - Öğretmen ve veli ekranları canlı güncellenmez, sayfa yenilenince güncel veriyi alır.

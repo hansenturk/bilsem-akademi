@@ -1,5 +1,4 @@
 import { CATEGORIES } from '../config/categories.ts';
-import { FREE_DAILY_QUESTIONS } from '../config/plans.ts';
 import type { Attempt, AttemptCtx, ExamAnswer, ExamAttempt, Session, Stroke } from '../data/schema.ts';
 import { store } from '../data/store.ts';
 import { applyAttempt, newMastery } from '../domain/adaptive.ts';
@@ -7,7 +6,6 @@ import { BADGES, starsFor, tasksFor, type Stats } from '../domain/rewards.ts';
 import { evaluate, isOpen } from '../engine/index.ts';
 import type { Answer, Question } from '../engine/types.ts';
 import { dayKey, nowIso, uid } from '../lib/util.ts';
-import { planFor } from './access.ts';
 
 const by = <T extends { student_id: string }>(xs: T[], id: string) => xs.filter((x) => x.student_id === id);
 export const statsOf = (id: string): Stats => ({ attempts: by(store.all('question_attempts'), id), sessions: by(store.all('practice_sessions'), id), exams: by(store.all('exam_attempts'), id), tasks: by(store.all('daily_tasks'), id), earned: by(store.all('student_achievements'), id) });
@@ -26,18 +24,19 @@ export function finishSession(s: Omit<Session, 'id' | 'stars' | 'finished_at'> &
 }
 /** Kazanılan rozetleri ve tamamlanan görevleri işler; yeni rozetleri döndürür. */
 export function settle(studentId: string) {
-  const s = statsOf(studentId), allowed = allowedCategories(studentId); const has = new Set(s.earned.map((e) => e.achievement_id)); const fresh = BADGES.filter((b) => !has.has(b.id) && b.value(s) >= b.goal);
+  const s = statsOf(studentId), allowed = openCategories(); const has = new Set(s.earned.map((e) => e.achievement_id)); const fresh = BADGES.filter((b) => !has.has(b.id) && b.value(s) >= b.goal);
   if (fresh.length) store.put('student_achievements', ...fresh.map((b) => ({ id: `${studentId}:${b.id}`, student_id: studentId, achievement_id: b.id, earned_at: nowIso() })));
   const done = tasksFor(s, new Date(), allowed).filter((t) => t.value >= t.goal && !s.tasks.some((x) => x.task_key === t.key && x.day === t.day)); if (done.length) store.put('daily_tasks', ...done.map((t) => ({ id: `${studentId}:${t.day}:${t.key}`, student_id: studentId, day: t.day, task_key: t.key, xp: t.xp, done_at: nowIso() })));
   return fresh;
 }
+/** Duraklar istenen sırayla çözülebilir. stage: baştan itibaren aralıksız tamamlanan durak sayısı; atlanan durağın yıldızı 0 kalır. */
 export function setStage(studentId: string, category: string, stage: number, stars: number) {
-  const id = `${studentId}:${category}`, cur = store.get('module_progress', id); const st = [...(cur?.stars ?? [])]; for (let i = 0; i < stage; i++) st[i] ??= 0; st[stage] = Math.max(st[stage] ?? 0, stars); store.put('module_progress', { id, student_id: studentId, category_id: category, stage: Math.max(cur?.stage ?? 0, stage + 1), stars: st, updated_at: nowIso() });
+  const id = `${studentId}:${category}`, cur = store.get('module_progress', id); const st = [...(cur?.stars ?? [])]; for (let i = 0; i < stage; i++) st[i] ??= 0; st[stage] = Math.max(st[stage] ?? 0, stars, 1); let next = cur?.stage ?? 0; while (st[next] > 0) next++; store.put('module_progress', { id, student_id: studentId, category_id: category, stage: next, stars: st, updated_at: nowIso() });
 }
 export function savePortfolio(studentId: string, q: Question, drawing: Stroke[]) { store.put('portfolio_items', { id: uid(), student_id: studentId, question_id: q.id, prompt: q.prompt, drawing, note: null, created_at: nowIso() }); }
 export const inactiveCategories = () => new Set(store.all('categories').filter((c) => !c.active).map((c) => c.id));
-export function allowedCategories(studentId: string) { const off = inactiveCategories(), paid = planFor(studentId) !== 'ucretsiz'; return CATEGORIES.filter((c) => !off.has(c.id) && (paid || c.free)).map((c) => c.id as string); }
-export function remainingToday(studentId: string) { if (planFor(studentId) !== 'ucretsiz') return Infinity; const d = dayKey(); return Math.max(0, FREE_DAILY_QUESTIONS - store.find('question_attempts', (a) => a.student_id === studentId && dayKey(a.created_at) === d).length); }
+/** Bütün dünyalar herkese açıktır; yalnızca yöneticinin kapattığı kategoriler gizlenir. */
+export function openCategories() { const off = inactiveCategories(); return CATEGORIES.filter((c) => !off.has(c.id)).map((c) => c.id as string); }
 
 /* ---- Deneme sınavı ---- */
 export function startExam(o: { studentId: string; title: string; kind: string; examId: string | null; questionIds: string[]; minutes: number; timed: boolean }): ExamAttempt {

@@ -7,7 +7,7 @@ import { disabledTemplates } from './engine/index.ts';
 import { Mascot } from './components/Mascot.tsx';
 import { Landing } from './pages/public/Landing.tsx';
 import { Login, Register } from './pages/public/Auth.tsx';
-import { Official, Pricing, Privacy, Sample } from './pages/public/Info.tsx';
+import { Official, Privacy, Sample } from './pages/public/Info.tsx';
 declare const __SINGLE__: boolean;
 const L = <M, K extends keyof M>(f: () => Promise<M>, k: K) => lazy(async () => ({ default: (await f())[k] as React.ComponentType }));
 const home = () => import('./pages/student/Home.tsx'), mods = () => import('./pages/student/Modules.tsx'), prac = () => import('./pages/student/Practice.tsx'), exam = () => import('./pages/student/Exams.tsx'), grow = () => import('./pages/student/Growth.tsx'), me = () => import('./pages/student/Me.tsx'), game = () => import('./games/Games.tsx');
@@ -18,7 +18,7 @@ const Router = __SINGLE__ ? MemoryRouter : HashRouter;
 const NotFound = () => <div className="min-h-dvh grid place-items-center text-center p-6"><div><Mascot className="h-40 mx-auto" mood="dusunen" /><h1 className="text-3xl mt-4">Bu sayfa haritada yok</h1><Link to="/" className="btn-main mt-5">Ana sayfaya dön</Link></div></div>;
 export function App() {
   return <SettingsProvider><AuthProvider><TemplateSwitch /><Router><Suspense fallback={<Loading />}><Routes>
-    <Route path="/" element={<Landing />} /><Route path="/giris" element={<Login />} /><Route path="/kayit" element={<Register />} /><Route path="/ornek/:grade" element={<Sample />} /><Route path="/gizlilik" element={<Privacy />} /><Route path="/bilsem-bilgi" element={<Official />} /><Route path="/uyelik" element={<Pricing />} />
+    <Route path="/" element={<Landing />} /><Route path="/giris" element={<Login />} /><Route path="/kayit" element={<Register />} /><Route path="/ornek/:grade" element={<Sample />} /><Route path="/gizlilik" element={<Privacy />} /><Route path="/bilsem-bilgi" element={<Official />} />
     <Route path="/ogrenci" element={<Guard role="student"><Outlet /></Guard>}>
       <Route path="calis" element={<Practice />} /><Route path="moduller/:cat/durak/:n" element={<ModuleStop />} /><Route path="deneme/:id" element={<ExamRun />} /><Route path="oyunlar/:id" element={<GamePlay />} />
       <Route element={<StudentShell />}><Route index element={<StudentHome />} /><Route path="moduller" element={<Modules />} /><Route path="moduller/:cat" element={<ModuleDetail />} /><Route path="oyunlar" element={<GamesPage />} /><Route path="soru-bankasi" element={<Bank />} /><Route path="denemeler" element={<Exams />} /><Route path="sonuc/:id" element={<ExamResultPage />} /><Route path="gorevler" element={<Tasks />} /><Route path="gelisim" element={<Growth />} /><Route path="rozetler" element={<Badges />} /><Route path="profil" element={<Profile />} /><Route path="ayarlar" element={<SettingsPage />} /></Route></Route>

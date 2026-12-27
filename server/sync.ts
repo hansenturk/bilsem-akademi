@@ -2,7 +2,6 @@ import { z } from 'zod';
 import type { Attempt, Mastery, User } from '../src/data/schema.ts';
 import { applyAttempt, newMastery } from '../src/domain/adaptive.ts';
 import { BADGES, starsFor, type Stats } from '../src/domain/rewards.ts';
-import { FREE_DAILY_QUESTIONS } from '../src/config/plans.ts';
 import { evaluate, fromId, isOpen, templateOf } from '../src/engine/index.ts';
 import { checkDraft, type EdDraft } from '../src/domain/editor.ts';
 import type { Answer, Question } from '../src/engine/types.ts';
@@ -23,7 +22,6 @@ const S = {
   exam_answers: z.object({ id, attempt_id: id, student_id: id, question_id: z.string().max(160), position: n.max(59), response: any, ms: n.max(86400000) }),
   student_achievements: z.object({ id, student_id: id, achievement_id: id, earned_at: t }), daily_tasks: z.object({ id, student_id: id, day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), task_key: z.string().max(40), xp: n.max(60), done_at: t }),
   assignments: z.object({ id, teacher_id: id, classroom_id: id.nullable(), student_id: id.nullable(), title: z.string().min(1).max(120), category_id: id.nullable(), skill_id: id.nullable(), level: n.nullable(), question_count: n.min(1).max(60), exam_id: id.nullable(), due_at: t.nullable(), created_at: t }),
-  subscriptions: z.object({ id, owner_id: id, plan: z.enum(['ucretsiz', 'premium', 'kurumsal']), status: z.enum(['aktif', 'bitti']), seats: n, license_key: z.string().max(40).nullable(), provider: z.string().max(20), starts_at: t, ends_at: t.nullable() }),
   content_reports: z.object({ id, reporter_id: id, question_id: z.string().max(160), reason: z.string().max(200), status: z.enum(['acik', 'cozuldu']), created_at: t }), platform_settings: z.object({ id: z.string().max(40), value: any }),
   portfolio_items: z.object({ id, student_id: id, question_id: z.string().max(160), prompt: z.string().max(300), drawing: z.array(z.object({ c: z.string().max(20), w: z.number(), p: z.array(z.number()).max(20000) })).max(400), note: z.string().max(200).nullable(), created_at: t }),
   announcements: z.object({ id, audience: z.enum(['herkes', 'student', 'parent', 'teacher', 'admin']), title: z.string().min(1).max(80), body: z.string().min(1).max(300), active: z.boolean(), created_at: t }), deletion_requests: z.object({ id, requester_id: id, student_id: id.nullable(), status: z.enum(['bekliyor', 'tamamlandi']), created_at: t }),
@@ -42,7 +40,6 @@ async function upsert(q: Q, table: string, row: Row, only?: string[]) {
 }
 /** Ayrıcalıklı (tablo sahibi) işler yalnızca burada: sunucunun hesapladığı beceri düzeyi. */
 const asOwner = async <X>(q: Q, uid: string, f: () => Promise<X>) => { await q.query('reset role'); try { return await f(); } finally { await q.query('set local role app_user'); await q.query("select set_config('app.user_id', $1, true)", [uid]); } };
-export async function isFree(q: Q, student: string) { return !(await q.query("select 1 from subscriptions s where s.status = 'aktif' and (s.ends_at is null or s.ends_at > now()) and ((s.plan = 'premium' and s.owner_id in (select parent_id from parent_student_relations where student_id = $1)) or (s.plan = 'kurumsal' and s.owner_id in (select c.teacher_id from classrooms c join classroom_students cs on cs.classroom_id = c.id where cs.student_id = $1))) limit 1", [student])).rows.length; }
 
 export interface Op { op: 'upsert' | 'delete'; table: string; row: Row & { id: string } }
 /** Bir işlemi kullanıcının rolüyle uygular. q, asUser işlemi içindedir. */
@@ -55,7 +52,6 @@ export async function applyOp(q: Q, me: User, o: Op) {
     case 'student_profiles': return upsert(q, table, row, me.role === 'student' ? ['avatar', 'settings'] : me.role === 'parent' ? ['daily_goal_min'] : ['grade', 'daily_goal_min']);
     case 'question_attempts': {
       past('created_at'); const x = await question(q, row.question_id as string); if ((await q.query('select 1 from question_attempts where id = $1', [row.id])).rows.length) return;
-      if (row.context !== 'exam' && (await isFree(q, me.id))) { const c = (await q.query<{ n: number }>("select count(*)::int n from question_attempts where student_id = $1 and context <> 'exam' and (created_at at time zone 'Europe/Istanbul')::date = ($2::timestamptz at time zone 'Europe/Istanbul')::date", [me.id, row.created_at])).rows[0].n; if (c >= FREE_DAILY_QUESTIONS) no('günlük ücretsiz sınır doldu'); }
       const open = isOpen(x), correct = open || evaluate(x, row.response as Answer), hints = row.hints as number; const skill = templateOf(x.skill) ? x.skill : no('beceri bilinmiyor');
       const a = { ...row, response: open ? null : row.response, skill_id: skill, category_id: x.category, grade: x.grade, level: x.level, correct, xp: open ? x.xp : correct ? Math.max(4, x.xp - hints * 4) : 1 }; await upsert(q, table, a); if (open) return;
       return asOwner(q, me.id, async () => { const m = (await q.query<Mastery>('select * from skill_mastery where student_id = $1 and skill_id = $2 for update', [me.id, skill])).rows[0]; const { id: _i, ...r } = applyAttempt(m ? { ...m, total_ms: Number(m.total_ms) } : newMastery(me.id, skill), a as unknown as Attempt); await upsert(q, 'skill_mastery', { id: `${me.id}:${skill}`, ...r }); });

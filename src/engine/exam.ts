@@ -25,9 +25,9 @@ export interface ExamType { kind: ExamKind; name: string; count: number; minutes
 export const EXAM_TYPES: ExamType[] = [
   { kind: 'mini', name: 'Mini deneme', count: 10, minutes: 12 }, { kind: 'kisa', name: 'Kısa deneme', count: 20, minutes: 25 }, { kind: 'standart', name: 'Standart deneme', count: 40, minutes: 50 }, { kind: 'uzun', name: 'Uzun deneme', count: 60, minutes: 75 }, { kind: 'kategori', name: 'Kategori denemesi', count: 12, minutes: 15 }, { kind: 'adaptif', name: 'Sana özel deneme', count: 20, minutes: 30 },
 ];
-export interface Preset { id: string; title: string; kind: ExamKind; grade: Grade; categories: string[]; seed: string; free: boolean }
+export interface Preset { id: string; title: string; kind: ExamKind; grade: Grade; categories: string[]; seed: string }
 export function presets(grade: Grade): Preset[] {
-  const mk = (kind: ExamKind, title: string, seed: string, categories: string[] = [], free = false): Preset => ({ id: `hazir-${grade}-${seed}`, title, kind, grade, categories, seed: `${seed}`, free });
-  return [mk('mini', 'Mini deneme 1', 'mini1', [], true), mk('mini', 'Mini deneme 2', 'mini2'), mk('mini', 'Mini deneme 3', 'mini3'), mk('kisa', 'Kısa deneme 1', 'kisa1'), mk('kisa', 'Kısa deneme 2', 'kisa2'), mk('standart', 'Standart deneme 1', 'std1'), mk('standart', 'Standart deneme 2', 'std2'), mk('uzun', 'Uzun deneme', 'uzun1'),
+  const mk = (kind: ExamKind, title: string, seed: string, categories: string[] = []): Preset => ({ id: `hazir-${grade}-${seed}`, title, kind, grade, categories, seed });
+  return [mk('mini', 'Mini deneme 1', 'mini1'), mk('mini', 'Mini deneme 2', 'mini2'), mk('mini', 'Mini deneme 3', 'mini3'), mk('kisa', 'Kısa deneme 1', 'kisa1'), mk('kisa', 'Kısa deneme 2', 'kisa2'), mk('standart', 'Standart deneme 1', 'std1'), mk('standart', 'Standart deneme 2', 'std2'), mk('uzun', 'Uzun deneme', 'uzun1'),
     ...CATEGORIES.filter((c) => c.id !== 'sanat').map((c) => mk('kategori', c.name, `kat-${c.id}`, [c.id]))];
 }

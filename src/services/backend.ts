@@ -43,7 +43,6 @@ const creds = (): Cred[] => JSON.parse(disk.get('_cred') ?? '[]');
 export async function setCred(id: string, secret: string) { const salt = uid(); const c = { id, salt, hash: await digest(salt, secret) }; disk.set('_cred', JSON.stringify([...creds().filter((x) => x.id !== id), c])); }
 const taken = (f: 'email' | 'username', v: string) => store.all('users').some((u) => norm(u[f] ?? '') === norm(v));
 
-function checkSeats(teacherId: string) { const sub = store.all('subscriptions').find((s) => s.owner_id === teacherId && s.plan === 'kurumsal' && s.status === 'aktif'); if (!sub) return; const cs = new Set(store.find('classrooms', (c) => c.teacher_id === teacherId).map((c) => c.id)); if (new Set(store.find('classroom_students', (x) => cs.has(x.classroom_id)).map((x) => x.student_id)).size >= sub.seats) bad('Kurumsal lisanstaki öğrenci sayısı doldu. Yöneticiden koltuk ekletebilirsin.'); }
 export const demoBackend: Backend = {
   mode: 'demo',
   async restore() { const id = disk.get('_session'); const u = id ? store.get('users', id) : undefined; return u?.status === 'active' ? u : null; },
@@ -56,13 +55,12 @@ export const demoBackend: Backend = {
   async register(r) {
     checkAdult(r); if (taken('email', r.email)) bad('Bu e-posta ile bir hesap var. Giriş yapmayı dene.');
     const u: User = { id: uid(), role: r.role, display_name: r.name.trim(), email: norm(r.email), username: null, status: 'active', created_at: nowIso() }; await setCred(u.id, r.password); store.put('users', u); if (r.role === 'teacher') store.put('teacher_profiles', { id: u.id, school_name: '' });
-    store.put('subscriptions', { id: uid(), owner_id: u.id, plan: 'ucretsiz', status: 'aktif', seats: 0, license_key: null, provider: 'yok', starts_at: nowIso(), ends_at: null }); disk.set('_session', u.id); return u;
+    disk.set('_session', u.id); return u;
   },
   async logout() { disk.del('_session'); },
   async createStudent(actor, s) {
     checkStudent(s); if (!['parent', 'teacher'].includes(actor.role)) bad('Öğrenci hesabını veli ya da öğretmen açabilir.'); if (taken('username', s.username)) bad('Bu kullanıcı adı alınmış. Başka bir tane dene.');
     if (actor.role === 'teacher' && store.get('classrooms', s.classroomId ?? '')?.teacher_id !== actor.id) bad('Önce öğrencinin ekleneceği sınıfı seç.');
-    if (actor.role === 'teacher') checkSeats(actor.id);
     const id = uid(), t = nowIso(); await setCred(id, s.pin);
     store.put('users', { id, role: 'student', display_name: s.name.trim(), email: null, username: norm(s.username), status: 'active', created_at: t });
     store.put('student_profiles', { id, grade: s.grade, avatar: { base: 'baykus', color: AVATAR_COLORS[Math.floor(Math.random() * 6)], acc: 'yok' }, daily_goal_min: 20, settings: {}, consent_ok: true, created_at: t });
@@ -71,7 +69,7 @@ export const demoBackend: Backend = {
   },
   async joinClass(actor, code, studentId) {
     if (!store.all('parent_student_relations').some((r) => r.parent_id === actor.id && r.student_id === studentId)) bad('Bu öğrenci senin hesabına bağlı değil.');
-    const c = store.all('classrooms').find((x) => x.join_code === code.trim().toUpperCase()) ?? bad('Bu kodla bir sınıf bulunamadı.'); if (store.all('classroom_students').some((x) => x.classroom_id === c.id && x.student_id === studentId)) bad('Öğrenci zaten bu sınıfta.'); checkSeats(c.teacher_id); store.put('classroom_students', { id: uid(), classroom_id: c.id, student_id: studentId });
+    const c = store.all('classrooms').find((x) => x.join_code === code.trim().toUpperCase()) ?? bad('Bu kodla bir sınıf bulunamadı.'); if (store.all('classroom_students').some((x) => x.classroom_id === c.id && x.student_id === studentId)) bad('Öğrenci zaten bu sınıfta.'); store.put('classroom_students', { id: uid(), classroom_id: c.id, student_id: studentId });
   },
   async setSecret(actor, userId, secret) {
     const rel = store.all('parent_student_relations').some((r) => r.parent_id === actor.id && r.student_id === userId); if (actor.id !== userId && !rel && actor.role !== 'admin') bad('Bu hesabın şifresini değiştirme yetkin yok.');
