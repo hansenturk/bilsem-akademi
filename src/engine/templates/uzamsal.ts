@@ -139,7 +139,7 @@ export const uzamsal: Template[] = [
       const alt = side ? v.front : v.right; const cand: number[][] = [[...a].reverse(), alt, [...alt].reverse(), ...a.flatMap((x, i) => [1, -1].map((q) => a.map((y, j) => (j === i ? x + q : y))))].filter((x) => x.every((y) => y > 0 && y < 5));
       const o = buildOptions(r, { scene: bars(a, c) }, r.shuffle(cand).map((x) => ({ scene: bars(x, c), why: 'Kulelerin yüksekliği ya da sırası farklı.' })), n);
       const base = iso(h, c); base.items.push({ k: 'text', t: side ? 'sağ' : 'ön', x: side ? 262 : 40, y: 232, size: 22, c: 'lacivert' });
-      return { prompt: side ? 'Bu yapıya sağdan bakınca nasıl görünür?' : 'Bu yapıya önden bakınca nasıl görünür?', scene: base, play: { type: 'single', options: o.options }, answer: o.answer, explain: ['Aynı hizadaki kulelerden yalnızca en yükseği görünür.', `Bu yönden bakınca soldan sağa yükseklikler: ${a.join(', ')}.`], hint: 'Her sıra için en yüksek kuleyi bul.' };
+      return { prompt: side ? 'Bu yapıya sağdan bakınca nasıl görünür?' : 'Bu yapıya önden bakınca nasıl görünür?', scene: base, play: { type: 'single', options: o.options }, answer: o.answer, explain: ['Aynı hizadaki kulelerden yalnızca en yükseği görünür.', `Bu yönden bakınca soldan sağa yükseklikler: ${a.filter((x) => x > 0).join(', ')}.`], hint: 'Her sıra için en yüksek kuleyi bul.' };
     },
   },
   {

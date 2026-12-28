@@ -122,3 +122,46 @@ export const SANAT_BILGI: [string, string, string[], string][] = [
   ['Ressamın boyalarını karıştırdığı düz tahtaya ne denir?', 'palet', ['şövale', 'tuval', 'çerçeve', 'kil'], 'Boyalar palette karıştırılır.'], ['Resim yaparken tuvali dik tutan ayaklı araca ne denir?', 'şövale', ['palet', 'fırça', 'sahne', 'çerçeve'], 'Şövale tuvali taşır.'], ['Ressamların üstüne boya sürdüğü gergin beze ne denir?', 'tuval', ['palet', 'perde', 'şövale', 'halı'], 'Tuval bir çerçeveye gerilir.'], ['Sanat eserlerinin sergilendiği ve korunduğu yere ne denir?', 'müze', ['market', 'stadyum', 'liman', 'fırın'], 'Müzeler eserleri saklar ve herkese gösterir.'], ['Bir oyunu sahnede canlandıran sanatçıya ne denir?', 'oyuncu', ['ressam', 'mimar', 'besteci', 'heykeltıraş'], 'Oyuncular tiyatroda ve filmde rol yapar.'], ['Binaları tasarlayan kişiye ne denir?', 'mimar', ['besteci', 'oyuncu', 'ressam', 'şair'], 'Mimar bir yapının nasıl görüneceğini planlar.'],
   ['Müzik eserini yazan kişiye ne denir?', 'besteci', ['mimar', 'ressam', 'oyuncu', 'şair'], 'Besteci melodiyi oluşturur.'], ['Orkestrayı elindeki küçük çubukla yöneten kişiye ne denir?', 'şef', ['seyirci', 'mimar', 'ressam', 'yazar'], 'Orkestra şefi çalgıların birlikte çalmasını sağlar.'], ['Şiir yazan kişiye ne denir?', 'şair', ['mimar', 'oyuncu', 'heykeltıraş', 'ressam'], 'Şairler duygularını dizelerle anlatır.'], ['Hacivat ve Karagöz hangi sanatın kahramanlarıdır?', 'gölge oyunu', ['opera', 'sinema', 'heykel', 'bale'], 'Kuklaların gölgesi arkadan aydınlatılan perdeye düşer.'], ['Müzik eşliğinde parmak ucunda yapılan sahne dansına ne denir?', 'bale', ['gölge oyunu', 'ebru', 'mozaik', 'karikatür'], 'Balede dansçılar öyküyü hareketleriyle anlatır.'],
 ];
+
+/* ---- 3. sürüm: denetimde bulunan hatalı kayıtların düzeltilmiş hâli ---- */
+/** Anahtar: kaydın ilk alanı. Değer: yerine geçen kayıt, null ise kayıt artık kullanılmaz. */
+const ONARIM: Record<string, unknown[] | null> = {
+  // ve-cumle: çeldiricilerden biri de doğru cümle kuruyordu
+  'Acele et, ___ otobüsü kaçıracağız.': ['Acele et, ___ otobüsü kaçıracağız.', 'yoksa', ['oysa', 've', 'gibi', 'sanki'], 'Olabilecek kötü sonucu anlatıyoruz.'],
+  'Şemsiyemi aldım ___ yağmur yağıyordu.': ['Şemsiyemi aldım ___ yağmur yağıyordu.', 'çünkü', ['yoksa', 'eğer', 'ne de', 'rağmen'], 'İkinci bölüm, birincinin nedeni.'],
+  'Işığı kapattım ___ uyuyacaktım.': ['Işığı kapattım ___ uyuyacaktım.', 'çünkü', ['yoksa', 'eğer', 'ne de', 'rağmen'], 'İkinci bölüm, birincinin nedeni.'],
+  '___ hava güzel olursa parka gideriz.': ['___ hava güzel olursa parka gideriz.', 'Eğer', ['Keşke', 'Sanki', 'Madem', 'Rağmen'], 'Bir koşuldan söz ediyoruz.'],
+  'Tavşan ___ hızlı koştu.': ['Tavşan ___ hızlı koştu.', 'çok', ['hiç', 'kaç', 'yoksa', 'hangi'], '"Çok" hızın derecesini anlatır.'],
+  'Şu anda kitap ___.': ['Şu anda kitap ___.', 'okuyorum', ['okudum', 'okumuştum', 'okurdum', 'okumuşum'], '"Şu anda" içinde bulunduğumuz zamanı anlatır.'],
+  'Trende yaşlı bir yolcuya ___ verdim.': ['Trende yaşlı bir yolcuya ___ verdim.', 'yerimi', ['uykumu', 'gürültümü', 'boyumu', 'gölgemi'], 'Yaşlılara yer vermek nazik bir davranıştır.'],
+  // ve-neden
+  'Elif arkadaşına verdiği sırrı sakladı.': ['Elif, arkadaşının sırrını kimseye anlatmadı.', 'Arkadaşı ona daha çok güvendi.', ['Arkadaşı bir daha sır tutamadı.', 'Sır kendiliğinden büyüdü.', 'Okul kapandı.', 'Arkadaşı görünmez oldu.']],
+  // ve-hikaye
+  yatak: ['yatak', 'canta', 'okul', ['balik', 'pizza', 'davul', 'balta'], 'Çocuk uyandı, çantasını aldı. Ders dinlemek için nereye gitti?'],
+  bavul: ['bavul', 'ucak', 'palmiye', ['yatak', 'davul', 'kar', 'lamba'], 'Aile bavulunu hazırladı, uçağa bindi. Sıcak bir adaya indi. Kumsalda hangi ağacın gölgesinde oturdular?'],
+  bilgisayar: ['bilgisayar', 'ampul', 'robotO', ['muz', 'kedi', 'yagmur', 'gul'], 'Zeynep’in aklına bir fikir geldi. Bilgisayarda programını yazdı. Komutla yürüyen neyi yaptı?'],
+  // lo-parca: cevap, bütünün adından okunuyordu
+  yelkenli: ['yelkenli', 'dümen', ['pedal', 'dal', 'sayfa', 'kuyruk tüyü']], kapi: ['kapi', 'kol', ['yelken', 'gaga', 'yaprak', 'pedal']], piyano: ['piyano', 'tuşlar', ['yelken', 'yüzgeç', 'dal', 'gaga']],
+  // co-sira: sırası değişebilen adımlar
+  'Yumurta haşlama': ['Yumurta haşlama', ['Tencereye soğuk su koy.', 'Yumurtayı soğuk suya yerleştir.', 'Ocağı açıp suyu kaynat.', 'Pişen yumurtayı sudan çıkarıp soğut.', 'Kabuğunu soy.']],
+  'Oyun kurma': ['Oyun kurma', ['Oyun kutusunu açın.', 'Kutudaki kartları dağıtın.', 'Dağıtılan kartlarla sırayla oynayın.', 'Oyun bitince puanları sayın.']],
+  'Bankta kitap okuma': ['Bankta kitap okuma', ['Boş bir bank bul.', 'Banka otur.', 'Oturunca kitabını çantandan çıkar.', 'Ayracın olduğu sayfayı aç.', 'Okumaya başla.']],
+  'Mektup yollama': ['Mektup yollama', ['Mektubu yaz.', 'Mektubu zarfa koy.', 'Zarfı kapat.', 'Zarfı posta kutusuna at.']],
+  'Diş fırçalama': ['Diş fırçalama', ['Diş fırçanı eline al.', 'Fırçaya macun sür.', 'Dişlerini iki dakika fırçala.', 'Ağzını çalkala.', 'Fırçayı yerine koy.']],
+};
+/** Hikâyelerde ve parçalarda anahtar aynı olabilir; yalnızca biçimi uyan kayıt değiştirilir. */
+export const onar = <T extends unknown[]>(r: { duzgun: boolean }, xs: T[]): T[] => (!r.duzgun ? xs : xs.map((x) => { const y = ONARIM[x[0] as string]; return y && Array.isArray(y[1]) === Array.isArray(x[1]) && Array.isArray(y[2]) === Array.isArray(x[2]) && (typeof x[2] !== 'string' || y[2] === x[2] || typeof y[1] !== 'string') ? (y as T) : x; }));
+const CAKISAN3: [string, string][] = [['Ağaç', 'Meyve'], ['Ağaç', 'Çiçek'], ['Taşıt', 'Spor'], ['Sebze', 'Çiçek'], ['Meslek', 'Akraba']];
+export const cakisirV3 = (a: string, b: string) => CAKISAN3.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+/** Bir sonucun nedeni sorulduğunda, seçeneklerde birlikte bulunamayacak nedenler (ikisi de o sonucu doğurabilir) */
+const NEDEN_CIFT: [RegExp, RegExp][] = [[/çiçeği uzun süre sulamadı/, /hiç yağmur yağmadı/], [/vazoya çarptı/, /Rüzgâr/], [/Balonun ipi/, /Rüzgâr/], [/kumdan kaleyi/, /Rüzgâr|yağmur/], [/gece çok geç uyudu/, /kitap okudu|kahvaltı yapmadı|kar yağdı/], [/sınavdan önce/, /kitap okudu/], [/çantasını hazırlamadan/, /geç uyudu/], [/lastiğine hava/, /kar yağdı|Rüzgâr|bağcık/], [/Trafik ışığı/, /kar yağdı/], [/sırrını/, /düşen arkadaşının/], [/düşen arkadaşının/, /sırrını|geri dönüşüm/], [/her akşam kitap/, /sınavdan önce/], [/bağcıklarını/, /kar yağdı|Rüzgâr/], [/uzun süre koştu/, /hiç yağmur yağmadı/], [/yem kondu/, /hiç yağmur yağmadı/]];
+export const nedenCakisir = (a: string, x: string) => NEDEN_CIFT.some(([p, q]) => p.test(a) && q.test(x));
+/** Anlamı birbirine yakın eş anlamlı çiftler aynı soruda bulunmaz */
+export const ESANLAM_YAKIN: string[][] = [['hediye', 'ödül'], ['sözcük', 'tümce', 'öykü'], ['anı', 'öykü', 'bellek'], ['neşe', 'gülmek'], ['geniş', 'büyük', 'ince', 'dar'], ['yukarı', 'inmek'], ['sıcak', 'ıslak'], ['hızlı', 'geç', 'erken'], ['temiz', 'düzenli'], ['kolay', 'hafif']];
+/** lo-neden: cevaba yakın düşen, tartışmaya açık resimler */
+export const NEDEN_YAKIN: Record<string, string[]> = { havuc: ['elma', 'pizza'], kemik: ['balik', 'elma', 'pizza'], lamba: ['televizyon'], can: ['davul', 'gitar', 'televizyon'], ayD: ['roket'], capa: ['anahtar'], tencere: ['kupa'], canta: ['kupa'], olta: ['makas'], cetvel: ['makas'], kumbara: ['kupa'], supurge: ['makas'] };
+/** [resim, eşi, konular] */
+export const ILGILI: [string, string, string[]][] = [
+  ['kilit', 'anahtar', ['kilit']], ['yagmur', 'semsiye', ['hava']], ['palet', 'firca', ['cizim']], ['tavsan', 'havuc', ['tavsan', 'bitki']], ['okul', 'canta', ['okul', 'yolculuk']], ['agac', 'yaprak', ['bitki']], ['kulak', 'kulaklik', ['kulak']], ['goz', 'gozluk', ['goz']], ['gemi', 'capa', ['deniz']], ['ampul', 'lamba', ['isik']], ['olta', 'balik', ['deniz']], ['tencere', 'corba', ['mutfak']],
+  ['kopek', 'kemik', ['kopek']], ['hastane', 'ambulans', ['saglik']], ['ucak', 'bavul', ['yolculuk']], ['kus', 'kusevi', ['kus', 'bitki']], ['kar', 'kurek', ['hava']], ['bugday', 'traktor', ['bitki']], ['teleskop', 'ayD', ['goz', 'isik']], ['kalem', 'cetvel', ['okul', 'cizim']], ['gomlek', 'camasir', ['yolculuk', 'giysi']], ['cadir', 'fener', ['isik', 'yolculuk']], ['bilgisayar', 'robotO', ['bilgisayar']],
+];

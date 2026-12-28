@@ -7,6 +7,6 @@ export const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDat
 export const weekKey = (d = new Date()) => dayKey(addDays(d, -((d.getDay() + 6) % 7)));
 export const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-export const fmtMin = (ms: number) => { const m = Math.round(ms / 60000); return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${m % 60} dk`; };
+export const fmtMin = (ms: number) => { const m = Math.round(ms / 60000); if (!m && ms > 0) return '1 dk’dan az'; return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${m % 60} dk`; };
 export const fmtClock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 export const fmtDate = (s: string) => new Date(s).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });

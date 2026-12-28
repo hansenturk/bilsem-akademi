@@ -1,7 +1,8 @@
 import type { ColorName, Ctx, Fill, Option, Scene, ShapeName, Template } from '../types.ts';
+import { Reject } from '../types.ts';
 import { GROUP_TR, OBJECTS, byGroup } from '../objects.ts';
 import { COLORS, COLOR_TR, FILLS, SHAPE_TR, buildOptions, cap, obj, sc, shape } from '../scene.ts';
-import { NEDEN2, PARCA2, wide } from '../icerik.ts';
+import { NEDEN2, NEDEN_YAKIN, PARCA2, onar, wide } from '../icerik.ts';
 import { matrix, strip } from '../layout.ts';
 
 const cat = 'mantik' as const;
@@ -83,7 +84,7 @@ export const mantik: Template[] = [
         ['gemi', 'capa', 'Gemi denizde durmak istiyor. Hangisini atar?', 'Çapa gemiyi yerinde tutar.'], ['agac', 'yaprak', 'Sonbaharda ağaçtan ne dökülür?', 'Sonbaharda yapraklar dökülür.'], ['saat', 'can', 'Çalar saat zamanı gelince hangisi gibi ses çıkarır?', 'Zil gibi çalar.'],
       ];
       const [q, a, p, e, yakin = []] = r.pick<[string, string, string, string, string[]?]>(r.yeni ? [...T, ...NEDEN2] : T); const bad: Record<string, string[]> = { gunes: ['semsiye'], kitap: ['gunes', 'ampul', 'ates'], yatak: ['kar', 'yagmur', 'bulut'], agac: ['elma', 'kiraz', 'muz'], filiz: ['yagmur', 'gunes'], yagmur: ['cadir'] };
-      const pool = r.shuffle(['elma', 'araba', 'top', 'gitar', 'pizza', 'makas', 'balik', 'roket', 'davul', 'kupa', 'semsiye', 'anahtar', 'canta', 'televizyon', 'gomlek'].filter((x) => OBJECTS[x] && x !== a && x !== q && !(bad[q] ?? []).includes(x) && !yakin.includes(x)));
+      const pool = r.shuffle(['elma', 'araba', 'top', 'gitar', 'pizza', 'makas', 'balik', 'roket', 'davul', 'kupa', 'semsiye', 'anahtar', 'canta', 'televizyon', 'gomlek'].filter((x) => OBJECTS[x] && x !== a && x !== q && !(bad[q] ?? []).includes(x) && !yakin.includes(x) && !(r.duzgun && (NEDEN_YAKIN[a] ?? []).includes(x))));
       const o = buildOptions(r, { scene: sc(obj(a)), text: OBJECTS[a].tr }, pool.map((x) => ({ scene: sc(obj(x)), text: OBJECTS[x].tr })), n);
       return { prompt: p, scene: sc(obj(q)), play: { type: 'single', options: o.options }, answer: o.answer, explain: [e], hint: 'Her seçeneği tek tek dene: işe yarar mı?' };
     },
@@ -95,16 +96,16 @@ export const mantik: Template[] = [
         ['araba', 'direksiyon', ['yaprak', 'kanat', 'yelken', 'tüy']], ['ucak', 'kanat', ['pedal', 'kök', 'yaprak', 'musluk']], ['agac', 'dal', ['tekerlek', 'düğme', 'kapı', 'pil']], ['kus', 'gaga', ['yaprak', 'direksiyon', 'düğme', 'kök']], ['ev', 'çatı', ['kuyruk', 'pedal', 'kanat', 'yelken']], ['bisiklet', 'pedal', ['çatı', 'gaga', 'kök', 'perde']],
         ['kitap', 'sayfa', ['tekerlek', 'yelken', 'pedal', 'gaga']], ['gitar', 'tel', ['yüzgeç', 'direksiyon', 'pedal', 'çatı']], ['balik', 'yüzgeç', ['gaga', 'tüy', 'tekerlek', 'dal']], ['cicek', 'taç yaprak', ['kuyruk', 'motor', 'cam', 'pedal']], ['saat', 'akrep ve yelkovan', ['kanat', 'pedal', 'kök', 'çatı']], ['gomlek', 'kol', ['tekerlek', 'sayfa', 'kök', 'gaga']], ['tren', 'vagon', ['yaprak', 'sayfa', 'kanat', 'gaga']],
       ];
-      const [q, a, w] = r.pick(wide(r, T, PARCA2)); const o = buildOptions(r, { text: a }, r.shuffle([...w, 'baloncuk']).map((t) => ({ text: t })), n);
+      const [q, a, w] = r.pick(onar(r, wide(r, T, PARCA2))); const o = buildOptions(r, { text: a }, r.shuffle([...w, 'baloncuk']).map((t) => ({ text: t })), n);
       return { prompt: `Hangisi "${OBJECTS[q].tr}" bütününün bir parçasıdır?`, scene: sc(obj(q)), play: { type: 'single', options: o.options }, answer: o.answer, explain: [`${cap(a)}, ${OBJECTS[q].tr} bütününün bir parçasıdır.`, 'Parça, bütünü oluşturan bölümlerden biridir.'], hint: 'Resmi düşün. Üzerinde neler var?' };
     },
   },
   {
     id: 'lo-sinif', category: cat, name: 'Sınıflandırma', grades: [1, 2, 3], type: 'drag',
     make({ r, d }) {
-      const G = d < 2 ? 2 : d < 4.5 ? 2 : 3, per = d < 2 ? 2 : d < 4.5 ? 3 : 2; const gs = r.sample(['meyve', 'hayvan', 'tasit', 'calgi', 'alet', 'mobilya', 'bitki'], G);
+      const G = d < 2 ? 2 : d < 4.5 ? 2 : 3, per = d < 2 ? 2 : d < 4.5 ? 3 : 2; const gs = r.sample(['meyve', 'hayvan', 'tasit', 'calgi', 'alet', 'mobilya', 'bitki'], G); if (r.duzgun && gs.includes('meyve') && gs.includes('bitki')) throw new Reject('meyve de bitkidir');
       const answer: Record<string, string> = {}; const items: Option[] = [];
-      gs.forEach((g) => r.sample(byGroup(g, r), per).forEach((x) => { items.push({ id: x, scene: sc(obj(x)), text: OBJECTS[x].tr }); answer[x] = g; }));
+      gs.forEach((g) => r.sample(byGroup(g, r).filter((x) => !r.duzgun || (x !== 'lamba' && !(x === 'kurek' && gs.includes('tasit')))), per).forEach((x) => { items.push({ id: x, scene: sc(obj(x)), text: OBJECTS[x].tr }); answer[x] = g; }));
       return { prompt: 'Her resmi ait olduğu gruba yerleştir.', play: { type: 'drag', items: r.shuffle(items), bins: gs.map((g) => ({ id: g, label: GROUP_TR[g] })) }, answer, explain: gs.map((g) => `${GROUP_TR[g]}: ${items.filter((i) => answer[i.id] === g).map((i) => i.text).join(', ')}.`), hint: 'Kendine sor: Bu ne işe yarar, nerede bulunur?' };
     },
   },
@@ -119,7 +120,7 @@ export const mantik: Template[] = [
       const ans = all(C, kinds); const others = ['c', 'f', 'rot', 'n', 'size'].filter((x) => !kinds.includes(x as 'c'));
       const wrong = [...kinds.map((q) => optFig(all(C, kinds.filter((x) => x !== q)), 'Değişikliklerden biri eksik kalmış.')), optFig(all(A, kinds), 'Bu, ilk satırın sonucu; ikinci satırın şekli farklı.'), ...r.shuffle(others).map((q) => optFig(all(C, [...kinds, q]), 'Fazladan bir değişiklik yapılmış.')), ...r.shuffle(others).map((q) => optFig(all(C, [q]), 'Farklı bir değişiklik yapılmış.'))];
       const o = buildOptions(r, optFig(ans), wrong, n);
-      return { prompt: 'Üst sıradaki değişikliği alt sıradaki şekle uygula. Hangisi olur?', scene: matrix([[drawFig(A), drawFig(all(A, kinds))], [drawFig(C), null]]), play: { type: 'single', options: o.options }, answer: o.answer, explain: [`Üst sırada şeklin ${kinds.map((q) => TR[q]).join(', ')}.`, 'Alt sıradaki şekilde de yalnızca bu değişiklik olmalı.'], hint: 'Üstteki iki şekil arasında ne değişti?' };
+      return { prompt: 'Üst sıradaki değişikliği alt sıradaki şekle uygula. Hangisi olur?', scene: matrix([[drawFig(A), drawFig(all(A, kinds))], [drawFig(C), null]]), play: { type: 'single', options: o.options }, answer: o.answer, explain: [r.duzgun ? `Üst sırada şekil şöyle değişiyor: ${kinds.map((q) => (q === 'rot' && rot === 180 ? 'yarım tur dönüyor' : q === 'n' ? `sayısı ${cnt} oluyor` : TR[q])).join(', ')}.` : `Üst sırada şeklin ${kinds.map((q) => TR[q]).join(', ')}.`, 'Alt sıradaki şekilde de yalnızca bu değişiklik olmalı.'], hint: 'Üstteki iki şekil arasında ne değişti?' };
     },
   },
   {
@@ -129,7 +130,7 @@ export const mantik: Template[] = [
       type G = { c: ColorName; s: ShapeName; f: Fill }; const mk = (): G => ({ c: r.pick(cs), s: r.pick(ss), f: d < 5 ? 'solid' : r.pick(fs) });
       const rules: [string, (g: G) => boolean][] = d < 2 ? [[`${cap(COLOR_TR[cs[0]])} olanları seç.`, (g) => g.c === cs[0]], [`Şekli ${SHAPE_TR[ss[0]]} olanları seç.`, (g) => g.s === ss[0]]]
         : d < 5 ? [[`${cap(COLOR_TR[cs[0]])} olmayanları seç.`, (g) => g.c !== cs[0]], [`${cap(COLOR_TR[cs[0]])} olan ama ${SHAPE_TR[ss[0]]} olmayanları seç.`, (g) => g.c === cs[0] && g.s !== ss[0]]]
-        : [[`İçi çizgili olan ve ${COLOR_TR[cs[0]]} olmayanları seç.`, (g) => g.f === 'stripe' && g.c !== cs[0]], [`${cap(SHAPE_TR[ss[0]])} ya da içi boş olanları seç.`, (g) => g.s === ss[0] || g.f === 'outline'], [`${cap(SHAPE_TR[ss[0]])} ise ${COLOR_TR[cs[0]]}, değilse içi dolu olanları seç.`, (g) => (g.s === ss[0] ? g.c === cs[0] : g.f === 'solid')]];
+        : [[`İçi çizgili olan ve ${COLOR_TR[cs[0]]} olmayanları seç.`, (g) => g.f === 'stripe' && g.c !== cs[0]], [`${cap(SHAPE_TR[ss[0]])} ya da içi boş olanları seç.`, (g) => g.s === ss[0] || g.f === 'outline'], [r.duzgun ? `İki tür şekli seç: ${COLOR_TR[cs[0]]} olan ${SHAPE_TR[ss[0]]} şekilleri ve ${SHAPE_TR[ss[0]]} olmayan ama içi dolu şekiller.` : `${cap(SHAPE_TR[ss[0]])} ise ${COLOR_TR[cs[0]]}, değilse içi dolu olanları seç.`, (g) => (g.s === ss[0] ? g.c === cs[0] : g.f === 'solid')]];
       const [p, ok] = r.pick(rules); let gs: G[] = [];
       for (let t = 0; t < 200; t++) { gs = []; const seen = new Set<string>(); for (let q = 0; gs.length < N && q < 200; q++) { const g = mk(), key = JSON.stringify(g); if (!seen.has(key)) { seen.add(key); gs.push(g); } } const h = gs.filter(ok).length; if (gs.length === N && h >= 2 && h <= N - 2) break; gs = []; }
       if (!gs.length) throw new Error('kural: örnek bulunamadı');

@@ -1,9 +1,9 @@
 import { CATEGORIES } from '../config/categories.ts';
 import type { Attempt, AttemptCtx, ExamAnswer, ExamAttempt, Session, Stroke } from '../data/schema.ts';
-import { store } from '../data/store.ts';
+import { disk, store } from '../data/store.ts';
 import { applyAttempt, newMastery } from '../domain/adaptive.ts';
 import { BADGES, starsFor, tasksFor, type Stats } from '../domain/rewards.ts';
-import { evaluate, isOpen } from '../engine/index.ts';
+import { evaluate, fromId, isOpen } from '../engine/index.ts';
 import type { Answer, Question } from '../engine/types.ts';
 import { dayKey, nowIso, uid } from '../lib/util.ts';
 
@@ -12,15 +12,27 @@ export const statsOf = (id: string): Stats => ({ attempts: by(store.all('questio
 export const masteryOf = (id: string) => by(store.all('skill_mastery'), id);
 export const xpFor = (q: Pick<Question, 'xp'>, correct: boolean, hints: number, open = false) => (open ? q.xp : correct ? Math.max(4, q.xp - hints * 4) : 1);
 
-export function recordAttempt(o: { studentId: string; q: Question; response: Answer; hints: number; ms: number; context: AttemptCtx; sessionId?: string | null }): Attempt {
+export function recordAttempt(o: { studentId: string; q: Question; response: Answer; hints: number; ms: number; context: AttemptCtx; sessionId?: string | null; at?: string }): Attempt {
   const open = isOpen(o.q); const correct = open ? true : evaluate(o.q, o.response);
-  const a: Attempt = { id: uid(), student_id: o.studentId, question_id: o.q.id, skill_id: o.q.skill, category_id: o.q.category, grade: o.q.grade, level: o.q.level, context: o.context, session_id: o.sessionId ?? null, response: open ? null : o.response, correct, hints: o.hints, ms: Math.min(o.ms, 600000), xp: xpFor(o.q, correct, o.hints, open), created_at: nowIso() };
+  const a: Attempt = { id: uid(), student_id: o.studentId, question_id: o.q.id, skill_id: o.q.skill, category_id: o.q.category, grade: o.q.grade, level: o.q.level, context: o.context, session_id: o.sessionId ?? null, response: open ? null : o.response, correct, hints: o.hints, ms: Math.min(o.ms, 600000), xp: xpFor(o.q, correct, o.hints, open), created_at: o.at ?? nowIso() };
   store.put('question_attempts', a);
   if (!open) store.put('skill_mastery', applyAttempt(store.get('skill_mastery', `${o.studentId}:${o.q.skill}`) ?? newMastery(o.studentId, o.q.skill), a));
   return a;
 }
-export function finishSession(s: Omit<Session, 'id' | 'stars' | 'finished_at'> & { id?: string; stars?: number }): Session {
-  const row: Session = { ...s, id: s.id ?? uid(), stars: s.stars ?? starsFor(s.correct, s.total), finished_at: nowIso() }; store.put('practice_sessions', row); settle(s.student_id); return row;
+/* ---- Üye olmadan çözülenler: yalnızca bu cihazda, kimliksiz bekler; öğrenci isterse kendi hesabına ekler ---- */
+export interface GuestAttempt { q: string; response: Answer; hints: number; ms: number; at: string }
+const GUEST = '_misafir';
+export const guestAttempts = (): GuestAttempt[] => { try { return JSON.parse(disk.get(GUEST) ?? '[]'); } catch { return []; } };
+export const clearGuest = () => disk.del(GUEST);
+export function recordGuest(q: Question, response: Answer, hints: number, ms: number) { disk.set(GUEST, JSON.stringify([...guestAttempts(), { q: q.id, response, hints, ms: Math.min(ms, 600000), at: nowIso() }].slice(-300))); }
+/** Bekleyen çözümleri öğrencinin hesabına işler; 10 soruluk çalışmalar olarak kaydeder. */
+export function claimGuest(studentId: string): number {
+  const xs = guestAttempts(); clearGuest(); let n = 0;
+  for (let i = 0; i < xs.length; i += 10) { const sid = uid(), done: Attempt[] = []; for (const x of xs.slice(i, i + 10)) { try { done.push(recordAttempt({ studentId, q: fromId(x.q), response: x.response, hints: x.hints, ms: x.ms, context: 'practice', sessionId: sid, at: x.at })); } catch { /* artık üretilemeyen soru */ } } if (!done.length) continue; n += done.length; finishSession({ id: sid, student_id: studentId, kind: 'practice', category_id: null, game_id: null, assignment_id: null, total: done.length, correct: done.filter((a) => a.correct).length, ms: done.reduce((t, a) => t + a.ms, 0) }, done.at(-1)!.created_at); }
+  return n;
+}
+export function finishSession(s: Omit<Session, 'id' | 'stars' | 'finished_at'> & { id?: string; stars?: number }, at = nowIso()): Session {
+  const row: Session = { ...s, id: s.id ?? uid(), stars: s.stars ?? starsFor(s.correct, s.total), finished_at: at }; store.put('practice_sessions', row); settle(s.student_id); return row;
 }
 /** Kazanılan rozetleri ve tamamlanan görevleri işler; yeni rozetleri döndürür. */
 export function settle(studentId: string) {

@@ -1,0 +1,17 @@
+# Soruları her gece yeni bir anahtarla tarar; hatalı soru bulursa iş başarısız olur ve depo sahibine GitHub bildirimi gider.
+name: Soru denetimi
+on:
+  schedule: [{ cron: '23 1 * * *' }]
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  denetle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run denetle -- 400 "g${{ github.run_id }}-"

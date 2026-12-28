@@ -7,9 +7,11 @@ const mem = new Map<string, string>();
 /** localStorage kapalıysa (gizli mod, gömülü çerçeve) bellek içi çalışır */
 export const disk = {
   persistent: true,
-  get(k: string): string | null { try { return localStorage.getItem(PREFIX + k); } catch { this.persistent = false; return mem.get(k) ?? null; } },
-  set(k: string, v: string) { try { localStorage.setItem(PREFIX + k, v); } catch { this.persistent = false; mem.set(k, v); } },
-  del(k: string) { try { localStorage.removeItem(PREFIX + k); } catch { mem.delete(k); } },
+  /** Yazma başarısız olduğunda (depo dolu ya da kapalı) çağrılır */
+  watch: new Set<() => void>(),
+  get(k: string): string | null { const m = mem.get(k); if (m !== undefined) return m; /* diske sığmayan son değer, diskteki eski değerden öncelikli */ try { return localStorage.getItem(PREFIX + k); } catch { this.persistent = false; return mem.get(k) ?? null; } },
+  set(k: string, v: string) { try { localStorage.setItem(PREFIX + k, v); mem.delete(k); if (!mem.size) this.persistent = true; } catch { this.persistent = false; mem.set(k, v); } this.watch.forEach((f) => f()); },
+  del(k: string) { mem.delete(k); try { localStorage.removeItem(PREFIX + k); } catch { /* depo kapalı */ } },
 };
 type Listener = () => void;
 export type Op = { op: 'upsert' | 'delete'; table: TableName; row: { id: string } };
@@ -34,4 +36,6 @@ class Store {
   replaceAll(s: Partial<{ [K in TableName]: Tables[K][] }>) { for (const t of TABLES) { (this.data as Record<string, unknown>)[t] = new Map((s[t] ?? []).map((r) => [r.id, r])); this.save(t); } this.emit(); }
 }
 export const store = new Store();
+/** Kayıtlar bu cihazda kalıcı mı? Gizli pencere, uygulama içi tarayıcı ya da dolu depoda false. */
+export const usePersistent = () => useSyncExternalStore((l) => { disk.watch.add(l); return () => { disk.watch.delete(l); }; }, () => disk.persistent, () => true);
 export function useTable<K extends TableName>(t: K): Tables[K][] { return useSyncExternalStore(store.subscribe, () => store.all(t), () => store.all(t)); }

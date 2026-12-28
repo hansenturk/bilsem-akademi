@@ -10,7 +10,7 @@ const Ctx = createContext<{ user: User | null; ready: boolean; setUser: (u: User
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [id, setId] = useState<string | null>(null); const [ready, setReady] = useState(false); const users = useTable('users');
   useEffect(() => { void (async () => { try { if (backend.mode === 'demo') await seedDemo(); const u = await backend.restore(); setId(u?.id ?? null); } catch (e) { console.error(e); } finally { setReady(true); } })(); }, []);
-  const user = users.find((u) => u.id === id && u.status === 'active') ?? null; return <Ctx.Provider value={{ user, ready, setUser: (u) => { if (u && !store.get('users', u.id)) store.replaceAll({ users: [u] }); setId(u?.id ?? null); } }}>{children}</Ctx.Provider>;
+  const user = users.find((u) => u.id === id && u.status === 'active') ?? null; return <Ctx.Provider value={{ user, ready, setUser: (u) => { /* Uzun süre açılmayınca tarayıcı kayıtları silmesin */ if (u) void navigator.storage?.persist?.().catch(() => {}); if (u && !store.get('users', u.id)) store.replaceAll({ users: [u] }); setId(u?.id ?? null); } }}>{children}</Ctx.Provider>;
 }
 export const useAuth = () => useContext(Ctx);
 export const useUser = () => useContext(Ctx).user!;

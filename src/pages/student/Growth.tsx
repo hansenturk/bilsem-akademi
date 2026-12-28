@@ -4,7 +4,7 @@ import { useTable } from '../../data/store.ts';
 import { categoryStats, strengths } from '../../domain/adaptive.ts';
 import { BADGES, tasksFor } from '../../domain/rewards.ts';
 import { useStudent } from '../../lib/student.ts';
-import { fmtDate, pct, sum } from '../../lib/util.ts';
+import { fmtDate, fmtMin, pct, sum } from '../../lib/util.ts';
 import { DayBars, RateBars, RateRadar, Trend } from '../../components/charts.tsx';
 import { Icon } from '../../components/icons.tsx';
 import { Mascot } from '../../components/Mascot.tsx';
@@ -22,7 +22,7 @@ export function Growth() {
   if (!s.attempts.length) return <div><Head title="Gelişimim" /><Empty title="Yolculuğun burada görünecek" text="Birkaç soru çözünce hangi dünyalarda ne kadar ilerlediğini görebilirsin."><Link className="btn-main" to={calis({ n: 5 })}>5 soruyla başla</Link></Empty></div>;
   const ms = [...s.mastery].filter((m) => m.attempts > 0).sort((a, b) => b.level - a.level || b.attempts - a.attempts);
   return <div className="space-y-6"><Head title="Gelişimim" text="Buradaki sayılar yalnızca çalışmalarını gösterir. Bir zekâ puanı değildir." />
-    <section className="panel p-5 grid grid-cols-2 lg:grid-cols-4 gap-5"><Stat icon="ListChecks" color="#1D4ED8" value={s.attempts.length} label="çözülen soru" /><Stat icon="Check" color="#15803D" value={`%${pct(s.attempts.filter((a) => a.correct).length, s.attempts.length)}`} label="doğru oranı" /><Stat icon="Clock" color="#C2410C" value={`${Math.round(sum(s.attempts.map((a) => a.ms)) / 60000)} dk`} label="çalışma süresi" /><Stat icon="Flame" color="#B45309" value={`${s.streak} gün`} label="çalışma serisi" /></section>
+    <section className="panel p-5 grid grid-cols-2 lg:grid-cols-4 gap-5"><Stat icon="ListChecks" color="#1D4ED8" value={s.attempts.length} label="çözülen soru" /><Stat icon="Check" color="#15803D" value={`%${pct(s.attempts.filter((a) => a.correct).length, s.attempts.length)}`} label="doğru oranı" /><Stat icon="Clock" color="#C2410C" value={fmtMin(sum(s.attempts.map((a) => a.ms)))} label="çalışma süresi" /><Stat icon="Flame" color="#B45309" value={`${s.streak} gün`} label="çalışma serisi" /></section>
     <div className="grid lg:grid-cols-2 gap-6"><section className="panel p-5"><h2 className="text-xl mb-2">Beceri haritan</h2><RateRadar data={cats} /></section><section className="panel p-5"><h2 className="text-xl mb-4">Kategori başarın</h2><RateBars data={cats} />{st.strong.length > 0 && <p className="mt-4">En rahat olduğun alan: <strong>{categoryOf(st.strong[0].id).name}</strong></p>}{st.weak.length > 0 && <p className="mt-1">Biraz daha çalışabileceğin alan: <strong>{categoryOf(st.weak[0].id).name}</strong>. <Link className="underline text-[#1D4ED8]" to={calis({ kat: st.weak[0].id, n: 8 })}>Çalışmaya başla</Link></p>}</section></div>
     <section className="panel p-5"><h2 className="text-xl mb-2">Son iki hafta</h2><DayBars attempts={s.attempts} days={14} /></section>
     {ex.length > 1 && <section className="panel p-5"><h2 className="text-xl mb-2">Deneme sonuçların</h2><Trend label="Deneme başarı yüzdesi" data={ex.map((e) => ({ x: fmtDate(e.finished_at!), y: rate(e.id, e.question_ids.length) }))} /></section>}

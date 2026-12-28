@@ -1,13 +1,17 @@
 /** Tekrar üretilebilir rastgelelik: aynı anahtar her zaman aynı soruyu verir. */
 export class Rng {
   private s: number;
-  /** yeni: genişletilmiş içerik havuzları kullanılsın mı? Eski soru kimlikleri eski havuzla aynı soruyu üretmeye devam eder. */
-  constructor(seed: string, readonly yeni = false) {
+  /** surum: içerik sürümü. Eski soru kimlikleri kendi sürümüyle aynı soruyu üretmeye devam eder. */
+  constructor(seed: string, readonly surum: 1 | 2 | 3 = 1) {
     let h = 2166136261;
     for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
     this.s = h >>> 0;
     for (let i = 0; i < 4; i++) this.next();
   }
+  /** 2. sürüm: genişletilmiş içerik havuzları */
+  get yeni() { return this.surum >= 2; }
+  /** 3. sürüm: denetimde bulunan hatalı sorular düzeltildi */
+  get duzgun() { return this.surum >= 3; }
   next(): number {
     let t = (this.s = (this.s + 0x6d2b79f5) >>> 0);
     t = Math.imul(t ^ (t >>> 15), t | 1);

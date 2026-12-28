@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { categoryOf } from '../config/categories.ts';
-import { fromId, isOpen, templateOf } from '../engine/index.ts';
+import { fromId, isOpen, questionId, templateOf } from '../engine/index.ts';
 import type { Answer, Question } from '../engine/types.ts';
 import { evaluate } from '../engine/index.ts';
 import type { AttemptCtx, Stroke } from '../data/schema.ts';
 import { store } from '../data/store.ts';
-import { recordAttempt, savePortfolio } from '../services/progress.ts';
+import { recordAttempt, recordGuest, savePortfolio } from '../services/progress.ts';
 import { sfx } from '../lib/audio.ts';
 import { useSettings } from '../lib/settings.tsx';
 import { fmtClock, nowIso, uid } from '../lib/util.ts';
@@ -17,18 +17,20 @@ import { Bar, Burst, Confirm, Modal, cx } from './ui.tsx';
 
 /** Kod şablonu ya da editör kaydından soru yükler */
 export function loadQuestion(id: string): Question { if (!id.startsWith('e:')) return fromId(id); const r = store.get('questions', id); if (!r) throw new Error('Soru bulunamadı'); return { ...(r.content as Question), id: r.id, grade: r.grade, level: r.level }; }
+/** Çalışma sırasında bir soru yüklenemezse sayfa çökmez, yerine aynı türden (o da olmazsa kolay bir dizi) başka bir soru gelir. */
+export function playable(id: string): Question { try { return loadQuestion(id); } catch (e) { const [t, g, l] = id.split('~'); for (const k of [t, 'lo-dizi']) for (let n = 0; n < 3; n++) { try { return fromId(questionId(k, /^[1-4]$/.test(g) ? Number(g) : 2, Number(l) || 3, `yedek${n}-${id.length}`)); } catch { /* sıradaki dene */ } } throw e; } }
 const PRAISE = ['Harika, doğru ilişkiyi buldun.', 'Çok dikkatli baktın, tebrikler.', 'Tam isabet. Düşünme yolun çok iyi.', 'Süper, kuralı çözdün.', 'Bravo, bu soruyu ustaca çözdün.'];
 const NUDGE = ['Bir kez daha düşünelim.', 'Az kaldı. Birlikte tekrar bakalım.', 'Güzel deneme. Küçük bir ayrıntı daha var.'];
 export interface PlayerResult { total: number; correct: number; ms: number }
 type Phase = 'coz' | 'tekrar' | 'dogru' | 'cozum';
 
-export function Player({ ids, title, context, studentId, sessionId, onFinish, onExit, noHints, category, onRound }: { /** Verilirse çalışma sınırsızdır: tur bitince çağrılır, üst bileşen ids listesine yeni tur ekler. */ onRound?: (r: PlayerResult) => void; ids: string[]; title: string; context: AttemptCtx; studentId: string | null; sessionId: string; onFinish: (r: PlayerResult) => void; onExit: () => void; noHints?: boolean; category?: string }) {
-  const [i, setI] = useState(0); const q = useMemo(() => loadQuestion(ids[i]), [ids, i]); const [v, setV] = useState<Answer>(null); const [phase, setPhase] = useState<Phase>('coz'); const [hint, setHint] = useState(false); const [exit, setExit] = useState(false); const [report, setReport] = useState(false); const [steps, setSteps] = useState(0); const [msg, setMsg] = useState('');
+export function Player({ ids, title, context, studentId, sessionId, onFinish, onExit, noHints, category, onRound, onProgress }: { /** Her çözülen sorudan sonra, turun o ana kadarki toplamı: yarıda bırakılan çalışma da istatistiğe girer. */ onProgress?: (r: PlayerResult) => void; /** Verilirse çalışma sınırsızdır: tur bitince çağrılır, üst bileşen ids listesine yeni tur ekler. */ onRound?: (r: PlayerResult) => void; ids: string[]; title: string; context: AttemptCtx; studentId: string | null; sessionId: string; onFinish: (r: PlayerResult) => void; onExit: () => void; noHints?: boolean; category?: string }) {
+  const [i, setI] = useState(0); const q = useMemo(() => playable(ids[i]), [ids, i]); const [v, setV] = useState<Answer>(null); const [phase, setPhase] = useState<Phase>('coz'); const [hint, setHint] = useState(false); const [exit, setExit] = useState(false); const [report, setReport] = useState(false); const [steps, setSteps] = useState(0); const [msg, setMsg] = useState('');
   const t0 = useRef(Date.now()); const tries = useRef(0); const res = useRef({ correct: 0, ms: 0 }); const base = useRef(0); const strokes = useRef<Stroke[]>([]); const { s, set } = useSettings(); const [now, setNow] = useState(0); const foot = useRef<HTMLDivElement>(null);
   const cat = categoryOf(category ?? q.category); const open = isOpen(q); const locked = phase === 'dogru' || phase === 'cozum';
   useEffect(() => { t0.current = Date.now(); setNow(0); if (!s.showTimer) return; const t = setInterval(() => setNow(Date.now() - t0.current), 1000); return () => clearInterval(t); }, [i, s.showTimer]);
   useEffect(() => { if (phase !== 'cozum' || steps >= q.explain.length) return; const t = setTimeout(() => setSteps(steps + 1), steps ? 1100 : 250); return () => clearTimeout(t); }, [phase, steps, q]);
-  const finish = (response: Answer, ok: boolean) => { const ms = Date.now() - t0.current; res.current.ms += ms; if (ok) res.current.correct++; if (studentId) { recordAttempt({ studentId, q, response, hints: (hint ? 1 : 0) + tries.current, ms, context, sessionId }); if (open && strokes.current.length) savePortfolio(studentId, q, strokes.current); } };
+  const finish = (response: Answer, ok: boolean) => { const ms = Date.now() - t0.current; res.current.ms += ms; if (ok) res.current.correct++; if (studentId) { recordAttempt({ studentId, q, response, hints: (hint ? 1 : 0) + tries.current, ms, context, sessionId }); if (open && strokes.current.length) savePortfolio(studentId, q, strokes.current); } else recordGuest(q, open ? null : response, (hint ? 1 : 0) + tries.current, ms); onProgress?.({ total: i - base.current + 1, ...res.current }); };
   const check = () => {
     if (open) { finish(null, true); setMsg('Çizimin portfolyona eklendi. Hayal gücünü çok iyi kullandın.'); setPhase('dogru'); sfx.good(); return; }
     if (evaluate(q, v)) { finish(v, true); setMsg(PRAISE[(i + tries.current) % PRAISE.length]); setPhase('dogru'); sfx.good(); return; }
@@ -39,6 +41,8 @@ export function Player({ ids, title, context, studentId, sessionId, onFinish, on
   const last = i + 1 >= ids.length, inRound = ids.length - base.current;
   /** Yalnızca bu turda bitirilen sorular; önceki turlar onRound ile zaten bildirildi. */
   const stop = () => onFinish({ total: i - base.current + (locked ? 1 : 0), ...res.current });
+  /** Yanlış denenip yarıda bırakılan soru da kaydedilir. */
+  const leave = () => { const half = !locked && tries.current > 0; if (half) finish(v, evaluate(q, v)); if (onRound && (i || locked || half)) onFinish({ total: i - base.current + (locked || half ? 1 : 0), ...res.current }); else onExit(); };
   const next = () => { if (last) { if (!onRound) { onFinish({ total: ids.length, ...res.current }); return; } onRound({ total: inRound, ...res.current }); res.current = { correct: 0, ms: 0 }; base.current = i + 1; } tries.current = 0; strokes.current = []; setV(null); setPhase('coz'); setHint(false); setSteps(0); setI(i + 1); window.scrollTo({ top: 0 }); };
   const mood: Mood = phase === 'dogru' ? 'kutlama' : phase === 'coz' ? 'merakli' : 'dusunen'; const bubble = phase === 'coz' ? (hint ? q.hint : '') : locked && last && onRound && inRound >= 5 ? `${msg} ${i + 1} soru oldu! Devam edebilir ya da ara verebilirsin.` : msg;
   return (
@@ -56,7 +60,7 @@ export function Player({ ids, title, context, studentId, sessionId, onFinish, on
           {(phase === 'coz' || phase === 'tekrar') && <button type="button" className="btn-main" disabled={!answered(q, v) || phase === 'tekrar'} onClick={check}>{open ? 'Bitirdim' : phase === 'tekrar' ? 'Yeniden seç' : 'Kontrol et'}</button>}
           {locked && <><button type="button" className="btn-ghost !px-3" onClick={() => setReport(true)} aria-label="Soruda hata bildir"><Icon n="Flag" size={20} /></button>{onRound && <button type="button" className="btn-soft" onClick={stop}>Bitir</button>}<button type="button" className="btn-main" onClick={next} autoFocus>{last && !onRound ? 'Sonucu gör' : 'Sonraki soru'}<Icon n="ArrowRight" size={20} /></button></>}
         </div></div></footer>
-      {exit && <Confirm title="Çalışmayı bitirelim mi?" text="Çözdüğün sorular kaydedildi. İstediğin zaman yeni bir çalışmaya başlayabilirsin." yes={onRound && (i || locked) ? 'Bitir ve sonucu gör' : 'Çık'} onYes={onRound && (i || locked) ? stop : onExit} onClose={() => setExit(false)} />}{report && <ReportModal q={q} by={studentId} onClose={() => setReport(false)} />}
+      {exit && <Confirm title="Çalışmayı bitirelim mi?" text={studentId ? 'Çözdüğün sorular kaydedildi. İstediğin zaman yeni bir çalışmaya başlayabilirsin.' : 'Çözdüğün sorular bu cihazda bekliyor. Öğrenci hesabıyla girince istatistiklerine ekleyebilirsin.'} yes={onRound && (i || locked) ? 'Bitir ve sonucu gör' : 'Çık'} onYes={leave} onClose={() => setExit(false)} />}{report && <ReportModal q={q} by={studentId} onClose={() => setReport(false)} />}
     </div>
   );
 }

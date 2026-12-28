@@ -34,8 +34,9 @@ export function optionCount(grade: Grade, level: number) {
 /** "Tek farklı olanı bul" sorularında yanlış seçeneklerin birbirinin aynı olması kuraldır. */
 const ODD = new Set(['va-farkli', 'mu-farkli']);
 
-/** İçerik sürümü: anahtarı bununla başlayan sorular genişletilmiş havuzlardan üretilir. Daha önce kaydedilmiş, işaretsiz kimlikler eski havuzla aynı soruyu vermeye devam eder. */
-export const CONTENT = '2.';
+/** İçerik sürümü. 2: genişletilmiş havuzlar, 3: denetimde bulunan hatalar düzeltildi. Kaydedilmiş kimlikler kendi sürümüyle aynı soruyu vermeye devam eder. */
+export const CONTENT = '3.';
+const surumOf = (seed: string) => (seed.startsWith('3.') ? 3 : seed.startsWith('2.') ? 2 : 1);
 /** Soru kimliği üretim bilgisinin tamamını taşır: şablon~sınıf~seviye~anahtar. Yeni kimlikler her zaman güncel içerik sürümüyle kurulur. */
 export const questionId = (templateId: string, grade: number, level: number, seed: string) => `${templateId}~${grade}~${level}~${seed.startsWith(CONTENT) ? seed : CONTENT + seed}`;
 const cache = new Map<string, Question>();
@@ -48,7 +49,7 @@ function produce(id: string, templateId: string, grade: Grade, level: number, se
   const lv = Math.max(1, Math.min(10, Math.round(level))); let last: unknown;
   for (let a = 0; a < 60; a++) {
     try {
-      const c: Ctx = { r: new Rng(`${id}#${a}`, seed.startsWith(CONTENT)), grade, level: lv, d: (grade - 1) * 2 + (lv - 1) * 0.5, n: optionCount(grade, lv) }; const dr = t.make(c);
+      const c: Ctx = { r: new Rng(`${id}#${a}`, surumOf(seed)), grade, level: lv, d: (grade - 1) * 2 + (lv - 1) * 0.5, n: optionCount(grade, lv) }; const dr = t.make(c);
       const q: Question = { ...dr, id, grade, category: t.category, skill: t.id, type: dr.play.type, level: lv, time: Math.round(dr.time ?? 25 + c.d * 4), xp: 8 + lv * 2, templateId, seed };
       const e = validate(q); if (e.length) throw new Error(e.join('; '));
       if (cache.size > 600) cache.clear(); cache.set(id, q); return q;

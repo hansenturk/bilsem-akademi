@@ -26,9 +26,11 @@ function PracticeRun({ sp, again }: { sp: URLSearchParams; again: () => void }) 
   const title = hw?.title ?? (skill ? skillName(skill) : cat ? categoryOf(cat).name : 'Karışık çalışma');
   /** Her tur ayrı bir çalışma olarak kaydedilir; sekme kapansa bile biten turların yıldızları kalır. */
   const save = (x: PlayerResult) => { finishSession({ id: st.sid, student_id: s.id, kind: hw ? 'assignment' : 'practice', category_id: cat ?? null, game_id: null, assignment_id: hw?.id ?? null, ...x }); sids.current.push(st.sid); const t = sum.current; sum.current = { total: t.total + x.total, correct: t.correct + x.correct, ms: t.ms + x.ms }; };
+  /** Sekme kapansa da çözülenler sayılsın. Ödev ancak bitince teslim sayılır, bu yüzden ara kayda ödev yazılmaz. */
+  const progress = (x: PlayerResult) => finishSession({ id: st.sid, student_id: s.id, kind: 'practice', category_id: cat ?? null, game_id: null, assignment_id: null, ...x });
   const onward = hw ? () => nav(calis({ kat: cat }), { replace: true }) : one ? () => nav(calis({ kat: cat }), { replace: true }) : again;
   if (r) return <Result r={r} title={title} sessionIds={sids.current} onNext={onward} nextLabel="Çalışmaya devam et" onHome={back} />;
-  return <Player ids={st.ids} title={title} category={cat} context={hw ? 'assignment' : 'practice'} studentId={s.id} sessionId={st.sid} onExit={back} onRound={hw ? undefined : (x) => { save(x); const sid = uid(); setSt({ sid, ids: [...st.ids, ...make(ROUND, sid, st.ids)] }); }} onFinish={(x) => { if (x.total) save(x); setR(sum.current); }} />;
+  return <Player ids={st.ids} title={title} category={cat} context={hw ? 'assignment' : 'practice'} studentId={s.id} sessionId={st.sid} onProgress={progress} onExit={back} onRound={hw ? undefined : (x) => { save(x); const sid = uid(); setSt({ sid, ids: [...st.ids, ...make(ROUND, sid, st.ids)] }); }} onFinish={(x) => { if (x.total) save(x); setR(sum.current); }} />;
 }
 const TYPE_TR: Record<string, string> = { single: 'Tek seçim', multi: 'Çoklu seçim', drag: 'Sürükle bırak', order: 'Sıralama', match: 'Eşleştirme', rotate: 'Döndürme', jigsaw: 'Yapboz', hotspot: 'Nokta bulma', grid: 'Izgara', cards: 'Hafıza kartı', color: 'Renk seçme', draw: 'Çizim', rhythm: 'Ritim', maze: 'Labirent', cups: 'Hareketli soru' }; export { TYPE_TR };
 export function Bank() {

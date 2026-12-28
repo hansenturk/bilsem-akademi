@@ -55,12 +55,14 @@ src/services/   Backend arayüzü (demo ve http), yetki, ilerleme
 src/games/      Oyun kuralları (logic, rhythm) ve ekranları (ui)
 src/pages/      public, student, parent, teacher, admin, shared
 server/         Fastify API: oturum, eşitleme, sunucu tarafı doğrulama
+denetim/        Bağımsız soru denetçisi (npm run denetle)
 db/schema.sql   Tablolar, kısıtlar, indeksler, satır düzeyi güvenlik
 tests/          unit, server (gerçek SQL), e2e (Playwright)
 ```
 
 - **Soru kimliği** `şablon~sınıf~seviye~anahtar` biçimindedir. Aynı kimlik her yerde aynı soruyu üretir; sunucu cevabı bu sayede kendisi yeniden hesaplar.
-- **İçerik sürümü**: anahtarın başındaki `2.` soru havuzunun sürümüdür (`CONTENT`, `src/engine/index.ts`). Şablonlar geniş havuzu yalnızca `r.yeni` iken kullanır, böylece eski kayıtlardaki sorular değişmez (`tests/unit/surum.test.ts`). Yayındaki bir havuzu ya da şablonu değiştirirken sürümü artırın.
+- **İçerik sürümü**: anahtarın başındaki `3.` soru havuzunun sürümüdür (`CONTENT`, `src/engine/index.ts`). Geniş havuz `r.yeni` (2 ve üstü), düzeltilmiş içerik `r.duzgun` (3 ve üstü) iken kullanılır, böylece eski kayıtlardaki sorular değişmez (`tests/unit/surum.test.ts`). Yayındaki bir havuzu ya da şablonu değiştirirken sürümü artırın.
+- **Sürekli soru denetimi** (`denetim/`): `npm run denetle` rastgele yeni sorular üretir ve yazım, çizim, seçenek ve cevap kurallarını sınar. 85 türde cevabı, üretici koda bakmadan, yalnızca ekrandaki veriden yeniden çözer. Her gönderimde ve her gece yeni bir anahtarla çalışır (`.github/workflows/denetim.yml`); hata bulursa soru kimliğini yazar ve iş başarısız olur. Kelime ve anlam sorularında anlam hatasını yakalayamaz, bu listeleri değiştirirken okuyarak kontrol edin.
 - **Tekrar önleme**: `nextRound` ve `freshen`, her sorunun özünü (`coreKey`: seçenek sırası ve çeldiriciler sayılmaz) öğrencinin son 600 sorusuyla karşılaştırır. Yeni soru kalmadıysa en uzun süre önce görülen gelir.
 - **Önce yerel**: her işlem tarayıcıya yazılır, sunucu modunda kuyrukla gönderilir. Bağlantı kesilse de çalışma sürer.
 - **Adaptif seviye** (`src/domain/adaptive.ts`): beceri başına 1-10. %85 ve üstü yükseltir, %60-84 korur, altı düşürür ve konu önerir. Süre hiçbir zaman ceza değildir.
